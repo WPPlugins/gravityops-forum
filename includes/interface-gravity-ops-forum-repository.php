@@ -1,0 +1,311 @@
+<?php
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+
+/**
+ * Interface Gravity_Ops_Forum_Repository
+ *
+ * Defines the contract for all forum data storage engines.
+ */
+interface Gravity_Ops_Forum_Repository {
+
+	/**
+	 * Get the forum hierarchy.
+	 *
+	 * @param int $board_id The board ID.
+	 * @return array
+	 */
+	public function get_forum_tree( $board_id );
+
+	/**
+	 * Get a single forum by its slug.
+	 *
+	 * @param string $slug The forum slug.
+	 * @return array|null
+	 */
+	public function get_forum_by_slug( $slug );
+
+	/**
+	 * Get a single forum by its ID.
+	 *
+	 * @param int $forum_id The forum ID.
+	 * @return array|null
+	 */
+	public function get_forum_by_id( $forum_id );
+
+	/**
+	 * Get topics for a specific forum.
+	 *
+	 * @param int   $forum_id The forum ID.
+	 * @param array $args     Query arguments.
+	 * @return array
+	 */
+	public function get_topics( $forum_id, $args = [] );
+
+	/**
+	 * Count topics for a specific forum.
+	 *
+	 * @param int   $forum_id The forum ID.
+	 * @param array $args     Query arguments.
+	 * @return int
+	 */
+	public function count_topics( $forum_id, $args = [] );
+
+	/**
+	 * Get a single topic.
+	 *
+	 * @param int $topic_id The topic ID.
+	 * @return array|null
+	 */
+	public function get_topic( $topic_id );
+
+	/**
+	 * Get a single post (reply).
+	 *
+	 * @param int $post_id The post ID.
+	 * @return array|null
+	 */
+	public function get_post( $post_id );
+
+	/**
+	 * Get posts (replies) for a topic.
+	 *
+	 * @param int   $topic_id The topic ID.
+	 * @param array $args     Query arguments.
+	 * @return array
+	 */
+	public function get_posts( $topic_id, $args = [] );
+
+	/**
+	 * Get topics for a specific user.
+	 *
+	 * @param int   $user_id The user ID.
+	 * @param array $args    Query arguments.
+	 * @return array
+	 */
+	public function get_user_topics( $user_id, $args = [] );
+
+	/**
+	 * Get posts (replies) for a specific user.
+	 *
+	 * @param int   $user_id The user ID.
+	 * @param array $args    Query arguments.
+	 * @return array
+	 */
+	public function get_user_posts( $user_id, $args = [] );
+
+	/**
+	 * Count topics for a specific user.
+	 *
+	 * @param int   $user_id The user ID.
+	 * @param array $args    Query arguments.
+	 * @return int
+	 */
+	public function count_user_topics( $user_id, $args = [] );
+
+	/**
+	 * Count posts (replies) for a specific user.
+	 *
+	 * @param int   $user_id The user ID.
+	 * @param array $args    Query arguments.
+	 * @return int
+	 */
+	public function count_user_posts( $user_id, $args = [] );
+
+	/**
+	 * Create a topic from a Gravity Forms entry.
+	 *
+	 * @param array $entry     The entry data.
+	 * @param array $form      The form data.
+	 * @param array $feed_meta Optional feed meta mapping.
+	 * @return int|WP_Error
+	 */
+	public function create_topic_from_entry( $entry, $form, $feed_meta = [] );
+
+	/**
+	 * Create a post from a Gravity Forms entry.
+	 *
+	 * @param array $entry     The entry data.
+	 * @param array $form      The form data.
+	 * @param array $feed_meta Optional feed meta mapping.
+	 * @return int|WP_Error
+	 */
+	public function create_post_from_entry( $entry, $form, $feed_meta = [] );
+
+	/**
+	 * Capture forum or topic context from the current request and save it to entry meta.
+	 *
+	 * @param array $entry The entry data.
+	 * @param array $form  The form data.
+	 * @return void
+	 */
+	public function maybe_capture_request_context( $entry, $form );
+
+	/**
+	 * Update a forum entity (topic/post) from a Gravity Forms entry.
+	 *
+	 * @param array $entry The entry data.
+	 * @param array $form  The form data.
+	 * @return bool
+	 */
+	public function update_entity_from_entry( $entry, $form );
+
+	/**
+	 * Soft delete an entity.
+	 *
+	 * @param int    $entity_id The entity ID.
+	 * @param string $type      The entity type (topic/post).
+	 * @return bool
+	 */
+	public function soft_delete_entity( $entity_id, $type );
+
+	/**
+	 * Update the content of a post (topic or reply).
+	 *
+	 * @param int    $entry_id The entry ID.
+	 * @param string $content  The new content.
+	 * @param int    $field_id The field ID where content is stored.
+	 * @return bool|WP_Error
+	 */
+	public function update_post_content( $entry_id, $content, $field_id );
+
+	/**
+	 * Get all boards.
+	 *
+	 * @return array
+	 */
+	public function get_boards();
+
+	/**
+	 * Get a single board.
+	 *
+	 * @param int $id The board ID.
+	 * @return array|null
+	 */
+	public function get_board( $id );
+
+	/**
+	 * Save a board.
+	 *
+	 * @param array $data The board data.
+	 * @return int|bool
+	 */
+	public function save_board( $data );
+
+	/**
+	 * Delete a board.
+	 *
+	 * @param int $id The board ID.
+	 * @return bool
+	 */
+	public function delete_board( $id );
+
+	/**
+	 * Get all forums, optionally filtered by board.
+	 *
+	 * @param int $board_id Optional board ID.
+	 * @return array
+	 */
+	public function get_forums( $board_id = 0 );
+
+	/**
+	 * Save a forum.
+	 *
+	 * @param array $data The forum data.
+	 * @return int|bool
+	 */
+	public function save_forum( $data );
+
+	/**
+	 * Delete a forum.
+	 *
+	 * @param int $id The forum ID.
+	 * @return bool
+	 */
+	public function delete_forum( $id );
+
+	/**
+	 * Get all access sets.
+	 *
+	 * @return array
+	 */
+	public function get_access_sets();
+
+	/**
+	 * Get a single access set.
+	 *
+	 * @param int $id The access set ID.
+	 * @return array|null
+	 */
+	public function get_access_set( $id );
+
+	/**
+	 * Check if any of the roles have access to the access set.
+	 *
+	 * @param array $roles     The WP roles.
+	 * @param int   $access_id The access set ID.
+	 * @return bool
+	 */
+	public function check_user_role_access( $roles, $access_id );
+
+	/**
+	 * Map a WP role to an access set.
+	 *
+	 * @param string $role      The WP role.
+	 * @param int    $access_id The access set ID.
+	 * @return bool
+	 */
+	public function map_role_to_access( $role, $access_id );
+
+	/**
+	 * Get all access sets mapped to specific roles.
+	 *
+	 * @param array $roles The WP roles.
+	 * @return array
+	 */
+	public function get_user_access_sets( $roles );
+
+	/**
+	 * Get roles mapped to an access set.
+	 *
+	 * @param int $access_id The access set ID.
+	 * @return array
+	 */
+	public function get_mapped_roles( $access_id );
+
+	/**
+	 * Lock a topic.
+	 *
+	 * @param int  $topic_id           The topic ID.
+	 * @param bool $is_locked          Whether it should be locked.
+	 * @param bool $locked_by_moderator Whether it was locked by a moderator.
+	 * @return bool
+	 */
+	public function lock_topic( $topic_id, $is_locked = true, $locked_by_moderator = false );
+
+	/**
+	 * Sticky a topic.
+	 *
+	 * @param int  $topic_id  The topic ID.
+	 * @param bool $is_sticky Whether it should be sticky.
+	 * @return bool
+	 */
+	public function sticky_topic( $topic_id, $is_sticky = true );
+
+	/**
+	 * Get topic counts for all forums.
+	 *
+	 * @return array Associative array of forum_id => topic_count.
+	 */
+	public function get_forum_topic_counts();
+
+	/**
+	 * Get overall forum stats.
+	 *
+	 * @return array
+	 */
+	public function get_forum_stats();
+}

@@ -1,0 +1,15 @@
+{
+  "name": "gravityops/core",
+  "description": "Shared core library for GravityOps plugins",
+  "type": "library",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=7.4",
+    "trustedlogin/client": "^v1.9"
+  },
+  "autoload": {
+    "psr-4": {
+      "GravityOps\\Core\\": "src/"
+    }
+  }
+}

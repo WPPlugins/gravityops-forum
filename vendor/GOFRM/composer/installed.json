@@ -1,0 +1,108 @@
+{
+    "packages": {
+        "1": {
+            "name": "gravityops/core",
+            "version": "2.0.2",
+            "version_normalized": "2.0.2.0",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:BrightLeaf-Digital/gravityops.git",
+                "reference": "015059f95f9a1faf0508a66ff1b2560e407d1be0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/BrightLeaf-Digital/gravityops/zipball/015059f95f9a1faf0508a66ff1b2560e407d1be0",
+                "reference": "015059f95f9a1faf0508a66ff1b2560e407d1be0",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=7.4",
+                "trustedlogin/client": "^v1.9"
+            },
+            "time": "2026-02-19T14:02:57+00:00",
+            "type": "library",
+            "installation-source": "source",
+            "autoload": {
+                "psr-4": {
+                    "GOFRM\\GravityOps\\Core\\": "src/"
+                }
+            },
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "Shared core library for GravityOps plugins",
+            "install-path": "../gravityops/core"
+        },
+        "2": {
+            "name": "trustedlogin/client",
+            "version": "v1.10.1",
+            "version_normalized": "1.10.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/trustedlogin/client.git",
+                "reference": "eb0a19213cafc0e28ae183b510369d3ae71a6b79"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/trustedlogin/client/zipball/eb0a19213cafc0e28ae183b510369d3ae71a6b79",
+                "reference": "eb0a19213cafc0e28ae183b510369d3ae71a6b79",
+                "shasum": ""
+            },
+            "require": {
+                "ext-curl": "*",
+                "ext-json": "*",
+                "php": ">=5.3.0"
+            },
+            "require-dev": {
+                "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+                "phpcompatibility/phpcompatibility-wp": "^2.1",
+                "phpstan/extension-installer": "^1.3",
+                "phpstan/phpstan": "^1.10",
+                "scssphp/scssphp": "^2.1",
+                "symfony/filesystem": "^7.0",
+                "szepeviktor/phpstan-wordpress": "^1.3",
+                "wp-coding-standards/wpcs": "^3.0",
+                "yoast/phpunit-polyfills": "^1.0.0"
+            },
+            "suggest": {
+                "paragonie/sodium_compat": "Required on PHP < 7.2 to polyfill libsodium for the encrypted credential exchange."
+            },
+            "time": "2026-05-13T03:36:55+00:00",
+            "bin": [
+                "bin/build-sass"
+            ],
+            "type": "library",
+            "installation-source": "dist",
+            "autoload": {
+                "psr-4": {
+                    "GOFRM\\TrustedLogin\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "TrustedLogin",
+                    "email": "support@trustedlogin.com",
+                    "homepage": "https://www.trustedlogin.com"
+                }
+            ],
+            "description": "Easily and securely log in to your customers sites when providing support.",
+            "homepage": "https://www.trustedlogin.com",
+            "keywords": [
+                "login",
+                "security",
+                "support"
+            ],
+            "support": {
+                "issues": "https://github.com/trustedlogin/client/issues",
+                "source": "https://github.com/trustedlogin/client/tree/v1.10.1"
+            },
+            "install-path": "../trustedlogin/client"
+        }
+    },
+    "dev": false,
+    "dev-package-names": []
+}
