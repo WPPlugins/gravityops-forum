@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'gravityops/forum',
-        'pretty_version' => 'v1.0.0',
-        'version' => '1.0.0.0',
-        'reference' => '80f5855d2ee3d678566f9cd36ea0047bf72fdb9b',
+        'pretty_version' => 'v1.0.1',
+        'version' => '1.0.1.0',
+        'reference' => 'e532495f443532286768be0934eedbfc5bb14881',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -29,9 +29,9 @@
             'dev_requirement' => false,
         ),
         'gravityops/forum' => array(
-            'pretty_version' => 'v1.0.0',
-            'version' => '1.0.0.0',
-            'reference' => '80f5855d2ee3d678566f9cd36ea0047bf72fdb9b',
+            'pretty_version' => 'v1.0.1',
+            'version' => '1.0.1.0',
+            'reference' => 'e532495f443532286768be0934eedbfc5bb14881',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

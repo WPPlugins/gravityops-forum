@@ -4,7 +4,7 @@ Tags: gravity forms, forum, community, discussions
 Requires at least: 6.5
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -23,5 +23,9 @@ Paid features include:
 *   Forum Boards: Group forums into logical boards.
 
 == Changelog ==
-= 0.1.0 =
+= 1.0.1 | Jun 15, 2026 =
+- Improved the upgrade experience when moving from the free version to premium.
+- Added safeguards to help prevent activation issues when both versions are present during an upgrade.
+
+= 1.0.0 =
 * Initial release.

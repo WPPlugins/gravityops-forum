@@ -3,7 +3,7 @@
 /**
  * Plugin Name: GravityOps Forum - Lite
  * Description: Turn Gravity Forms forms and entries into a fully functional forum.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: BrightLeaf Digital
  * Author URI: https://brightleafdigital.io/
  * License: GPL-2.0+
@@ -15,29 +15,14 @@ use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
-define( 'GRAVITYOPS_FORUM_VERSION', '1.0.0' );
+define( 'GRAVITYOPS_FORUM_VERSION', '1.0.1' );
 define( 'GRAVITYOPS_FORUM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_BASENAME', plugin_basename( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_PREFIX', 'gofrm_' );
-require_once __DIR__ . '/vendor/autoload.php';
-if ( file_exists( __DIR__ . '/vendor/GOFRM/autoload.php' ) ) {
-    require_once __DIR__ . '/vendor/GOFRM/autoload.php';
+if ( !function_exists( 'fs_dynamic_init' ) ) {
+    require_once __DIR__ . '/vendor/freemius/wordpress-sdk/start.php';
+    gofrm_mark_freemius_composer_file_loaded();
 }
-/**
- * Register with SuiteCore early so the latest provider can be selected.
- */
-add_action( 'plugins_loaded', function () {
-    if ( file_exists( __DIR__ . '/vendor/GOFRM/gravityops/core/assets/' ) ) {
-        $assets_base_url = plugins_url( 'vendor/GOFRM/gravityops/core/assets/', __FILE__ );
-    } else {
-        $assets_base_url = plugins_url( 'vendor/gravityops/core/assets/', __FILE__ );
-    }
-    if ( class_exists( 'GOFRM\\GravityOps\\Core\\SuiteCore\\SuiteCore' ) ) {
-        SuiteCore::register( [
-            'assets_base_url' => $assets_base_url,
-        ] );
-    }
-}, 1 );
 if ( function_exists( 'gofrm_fs' ) ) {
     gofrm_fs()->set_basename( false, __FILE__ );
 } elseif ( !function_exists( 'gofrm_fs' ) ) {
@@ -82,6 +67,25 @@ if ( function_exists( 'gofrm_fs' ) ) {
     gofrm_fs();
     // Signal that SDK was initiated.
     do_action( 'gofrm_fs_loaded' );
+    require_once __DIR__ . '/vendor/autoload.php';
+    if ( file_exists( __DIR__ . '/vendor/GOFRM/autoload.php' ) ) {
+        require_once __DIR__ . '/vendor/GOFRM/autoload.php';
+    }
+    /**
+     * Register with SuiteCore early so the latest provider can be selected.
+     */
+    add_action( 'plugins_loaded', function () {
+        if ( file_exists( __DIR__ . '/vendor/GOFRM/gravityops/core/assets/' ) ) {
+            $assets_base_url = plugins_url( 'vendor/GOFRM/gravityops/core/assets/', __FILE__ );
+        } else {
+            $assets_base_url = plugins_url( 'vendor/gravityops/core/assets/', __FILE__ );
+        }
+        if ( class_exists( 'GOFRM\\GravityOps\\Core\\SuiteCore\\SuiteCore' ) ) {
+            SuiteCore::register( [
+                'assets_base_url' => $assets_base_url,
+            ] );
+        }
+    }, 1 );
     add_action( 'admin_notices', function () {
         if ( is_admin() && current_user_can( 'activate_plugins' ) && !class_exists( 'GFForms' ) ) {
             echo '<div class="notice notice-warning"><p>GravityOps Forum requires Gravity Forms. Please install and activate Gravity Forms to use this plugin.</p></div>';
@@ -145,4 +149,26 @@ if ( function_exists( 'gofrm_fs' ) ) {
             add_option( GRAVITYOPS_FORUM_PREFIX . 'flush_rewrite', 1 );
         }
     } );
+}
+/**
+ * Marks the Freemius Composer file as loaded in the global Composer autoload files.
+ *
+ * This function checks if the Freemius WordPress SDK start.php file is listed in the Composer
+ * autoload_files.php configuration. If found, it marks the file as loaded in the global
+ * `__composer_autoload_files` array to prevent duplicate loading.
+ *
+ * @return void
+ */
+function gofrm_mark_freemius_composer_file_loaded() : void {
+    $autoload_files = __DIR__ . '/vendor/composer/autoload_files.php';
+    if ( !file_exists( $autoload_files ) ) {
+        return;
+    }
+    $freemius_start = str_replace( '\\', '/', __DIR__ . '/vendor/freemius/wordpress-sdk/start.php' );
+    foreach ( require $autoload_files as $identifier => $file ) {
+        if ( str_replace( '\\', '/', $file ) === $freemius_start ) {
+            $GLOBALS['__composer_autoload_files'][$identifier] = true;
+            return;
+        }
+    }
 }

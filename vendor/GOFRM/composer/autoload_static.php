@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInit300793451899a4549bc32b03c9e7b6d7
+class ComposerStaticInit8ddfc70e6e02e643ad070e0d30124d46
 {
     public static $prefixLengthsPsr4 = array (
         'G' =>
@@ -61,9 +61,9 @@ class ComposerStaticInit300793451899a4549bc32b03c9e7b6d7
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit300793451899a4549bc32b03c9e7b6d7::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit300793451899a4549bc32b03c9e7b6d7::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit300793451899a4549bc32b03c9e7b6d7::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit8ddfc70e6e02e643ad070e0d30124d46::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit8ddfc70e6e02e643ad070e0d30124d46::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit8ddfc70e6e02e643ad070e0d30124d46::$classMap;
 
         }, null, ClassLoader::class);
     }
