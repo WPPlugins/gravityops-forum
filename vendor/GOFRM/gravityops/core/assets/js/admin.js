@@ -1,4 +1,8 @@
 (function () {
+	const recentlyModifiedSlugs = new Set();
+	let backgroundRefreshXhr = null;
+	let backgroundRefreshInterrupted = false;
+
 	function qs(s, c) {
 		return (c || document).querySelector(s);
 	}
@@ -78,6 +82,216 @@
 			data || {}
 		);
 		return jQuery.post(url, payload);
+	}
+
+	function getAjaxErrorMessage(resp, fallback) {
+		if (resp && resp.responseJSON && resp.responseJSON.data) {
+			return resp.responseJSON.data.message || fallback;
+		}
+		if (resp && resp.responseText) {
+			return resp.responseText.trim() === '-1'
+				? 'Security check failed. Refresh and try again.'
+				: resp.responseText;
+		}
+		return fallback;
+	}
+
+	function setDocsLoading(docsRoot, isLoading) {
+		if (!docsRoot) {
+			return;
+		}
+		docsRoot.classList.toggle('is-loading', !!isLoading);
+		const buttons = qsa('.gops-docs__nav-link', docsRoot);
+		buttons.forEach(function (button) {
+			button.disabled = !!isLoading;
+		});
+	}
+
+	function renderDocsArticle(docsRoot, data) {
+		const wrap = qs('.gops-docs__article-wrap', docsRoot);
+		if (!wrap || !data) {
+			return;
+		}
+
+		const article = document.createElement('article');
+		article.id = data.id || '';
+		article.className = 'gops-docs__article';
+		article.setAttribute('data-gops-doc-active', data.path || '');
+		article.setAttribute('tabindex', '-1');
+
+		const header = document.createElement('header');
+		header.className = 'gops-docs__article-header';
+
+		const title = document.createElement('h2');
+		title.className = 'gops-docs__article-title';
+		title.textContent = data.title || 'Docs';
+
+		const body = document.createElement('div');
+		body.className = 'gops-docs__body';
+		body.innerHTML = data.html || '';
+
+		// Docs that sit in the docs root have no category, so they get no kicker.
+		if (data.category) {
+			const kicker = document.createElement('span');
+			kicker.className = 'gops-docs__category-kicker';
+			kicker.textContent = data.category;
+			header.appendChild(kicker);
+		}
+
+		header.appendChild(title);
+		article.appendChild(header);
+		article.appendChild(body);
+		wrap.innerHTML = '';
+		wrap.appendChild(article);
+		try {
+			article.focus({ preventScroll: true });
+		} catch (err) {
+			article.focus();
+		}
+	}
+
+	function scrollDocsArticleIntoView(docsRoot) {
+		const article = qs('.gops-docs__article', docsRoot);
+		if (!article) {
+			return;
+		}
+
+		// Matches the sticky offset used by the docs nav/TOC.
+		const offset = 42;
+		const top = Math.max(
+			0,
+			article.getBoundingClientRect().top + window.pageYOffset - offset
+		);
+
+		// Only pull the page up when the new article starts above the viewport;
+		// otherwise the whole doc is already visible and scrolling would jar.
+		if (window.pageYOffset <= top) {
+			return;
+		}
+
+		const reduceMotion =
+			window.matchMedia &&
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		try {
+			window.scrollTo({
+				top,
+				behavior: reduceMotion ? 'auto' : 'smooth',
+			});
+		} catch (err) {
+			window.scrollTo(0, top);
+		}
+	}
+
+	function renderDocsToc(docsRoot, data) {
+		const toc = qs('.gops-docs__toc', docsRoot);
+		if (!toc) {
+			return;
+		}
+
+		const items = data && data.toc ? data.toc : [];
+		if (!items.length) {
+			toc.classList.add('is-empty');
+			toc.innerHTML = '';
+			return;
+		}
+
+		toc.classList.remove('is-empty');
+		const title = document.createElement('h2');
+		title.className = 'gops-docs__toc-title';
+		title.textContent = 'On this page';
+
+		const list = document.createElement('ul');
+		list.className = 'gops-docs__toc-list';
+		items.forEach(function (item) {
+			const li = document.createElement('li');
+			li.className =
+				'gops-docs__toc-item gops-docs__toc-item--level-' +
+				(item.level || 2);
+
+			const a = document.createElement('a');
+			a.href = '#' + (item.id || '');
+			a.textContent = item.title || '';
+			li.appendChild(a);
+			list.appendChild(li);
+		});
+
+		toc.innerHTML = '';
+		toc.appendChild(title);
+		toc.appendChild(list);
+	}
+
+	function activateDocsButton(docsRoot, activeButton) {
+		qsa('.gops-docs__nav-link', docsRoot).forEach(function (button) {
+			const isActive = button === activeButton;
+			button.classList.toggle('is-active', isActive);
+			button.setAttribute('aria-current', isActive ? 'page' : 'false');
+		});
+
+		const group = activeButton.closest('.gops-docs__nav-group');
+		const toggle = group ? qs('.gops-docs__nav-title', group) : null;
+		const list = group ? qs('.gops-docs__nav-list', group) : null;
+		if (toggle && list) {
+			toggle.setAttribute('aria-expanded', 'true');
+			list.classList.add('is-open');
+		}
+	}
+
+	function loadDocsButton(button, updateHash) {
+		const docsRoot = button.closest('.gops-docs');
+		if (!docsRoot || button.classList.contains('is-active')) {
+			return;
+		}
+
+		const page = docsRoot.getAttribute('data-gops-docs-page') || '';
+		const token = docsRoot.getAttribute('data-gops-docs-token') || '';
+		const doc = button.getAttribute('data-gops-doc-path') || '';
+		if (!page || !doc) {
+			showNotice('error', 'Missing documentation data.');
+			return;
+		}
+
+		setDocsLoading(docsRoot, true);
+		ajaxRequest('gops_load_doc', {
+			page,
+			doc,
+			token,
+		})
+			.done(function (resp) {
+				if (resp && resp.success) {
+					renderDocsArticle(docsRoot, resp.data || {});
+					renderDocsToc(docsRoot, resp.data || {});
+					activateDocsButton(docsRoot, button);
+					scrollDocsArticleIntoView(docsRoot);
+					if (
+						updateHash &&
+						window.history &&
+						window.history.replaceState
+					) {
+						window.history.replaceState(
+							null,
+							'',
+							window.location.pathname +
+								window.location.search +
+								'#' +
+								(resp.data.id || '')
+						);
+					}
+				} else {
+					const msg =
+						(resp && resp.data && resp.data.message) ||
+						'Unable to load documentation.';
+					showNotice('error', msg);
+				}
+			})
+			.fail(function (resp) {
+				showNotice(
+					'error',
+					getAjaxErrorMessage(resp, 'Unable to load documentation.')
+				);
+			})
+			.always(function () {
+				setDocsLoading(docsRoot, false);
+			});
 	}
 
 	function replaceTileHtml(slug, html) {
@@ -266,6 +480,39 @@
 		}
 	}
 
+	document.addEventListener('click', function (e) {
+		const categoryToggle = e.target.closest('.gops-docs__nav-title');
+		if (categoryToggle) {
+			e.preventDefault();
+			const group = categoryToggle.closest('.gops-docs__nav-group');
+			const list = group ? qs('.gops-docs__nav-list', group) : null;
+			if (!list) {
+				return;
+			}
+			const isOpen =
+				categoryToggle.getAttribute('aria-expanded') === 'true';
+			categoryToggle.setAttribute(
+				'aria-expanded',
+				isOpen ? 'false' : 'true'
+			);
+			list.classList.toggle('is-open', !isOpen);
+			return;
+		}
+
+		const button = e.target.closest('.gops-docs__nav-link');
+		if (!button) {
+			return;
+		}
+
+		const docsRoot = button.closest('.gops-docs');
+		if (!docsRoot || button.classList.contains('is-active')) {
+			return;
+		}
+
+		e.preventDefault();
+		loadDocsButton(button, true);
+	});
+
 	// Tile navigation and state handling
 	document.addEventListener('click', function (e) {
 		const tile = e.target.closest('.gops-tile');
@@ -289,10 +536,6 @@
 		}
 		const state = tile.getAttribute('data-gops-state');
 		const marketing = tile.getAttribute('data-gops-marketing-url') || '';
-		const needsUpgrade =
-			tile.getAttribute('data-gops-needs-upgrade') === '1';
-		const pluginName =
-			tile.getAttribute('data-gops-plugin-name') || 'this plugin';
 		if (state === 'not-installed') {
 			// Open pricing in new tab
 			const url = marketing ? marketing + '#pricing' : '#';
@@ -318,40 +561,6 @@
 				box.appendChild(notice);
 			}
 			return; // Do not navigate
-		}
-
-		// Active but the new AdminShell page hasn't been registered yet → prompt to upgrade plugin and do not navigate
-		if (state === 'active' && needsUpgrade) {
-			const wrap = qs('.gops-admin') || document;
-			const header = qs('.gops-header', wrap) || qs('.gops-header');
-			const box = ensureNoticesContainer(
-				wrap,
-				header || wrap.firstElementChild
-			);
-			if (box) {
-				const notice = document.createElement('div');
-				notice.className =
-					'notice notice-info is-dismissible gops-inline-notice';
-				notice.innerHTML =
-					'<p>' +
-					'“' +
-					pluginName +
-					'” needs an update to open here. Please update it to the latest version from <a href="plugins.php">Plugins</a> or <a href="update-core.php">Updates</a>.' +
-					'</p>';
-
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = 'notice-dismiss';
-				btn.innerHTML =
-					'<span class="screen-reader-text">Dismiss this notice.</span>';
-				btn.addEventListener('click', function () {
-					notice.remove();
-				});
-
-				notice.appendChild(btn);
-				box.appendChild(notice);
-			}
-			return;
 		}
 
 		const link = tile.querySelector('.gops-tile__link');
@@ -431,6 +640,14 @@
 			return;
 		}
 
+		// Abort any in-flight background refresh so it doesn't race with this action
+		// or hold a PHP worker that would block this request from being processed.
+		if (backgroundRefreshXhr) {
+			backgroundRefreshXhr.abort();
+			backgroundRefreshXhr = null;
+			backgroundRefreshInterrupted = true;
+		}
+
 		setButtonLoading(btn, true);
 
 		request
@@ -439,10 +656,12 @@
 					const data = resp.data || {};
 					if (data.tile_html && data.slug) {
 						replaceTileHtml(data.slug, data.tile_html);
+						recentlyModifiedSlugs.add(data.slug);
 					}
 					if (data.tiles) {
 						Object.keys(data.tiles).forEach(function (tileSlug) {
 							replaceTileHtml(tileSlug, data.tiles[tileSlug]);
+							recentlyModifiedSlugs.add(tileSlug);
 						});
 					}
 					if (typeof data.updates_count === 'number') {
@@ -458,16 +677,6 @@
 								: 'success',
 							data.message
 						);
-					}
-
-					// Refresh all updates after a successful action to maintain consistency.
-					if (
-						action === 'update' ||
-						action === 'update-all' ||
-						action === 'activate' ||
-						action === 'deactivate'
-					) {
-						triggerBackgroundRefresh();
 					}
 					if (data.errors && data.errors.length) {
 						data.errors.forEach(function (err) {
@@ -495,6 +704,10 @@
 			})
 			.always(function () {
 				setButtonLoading(btn, false);
+				if (backgroundRefreshInterrupted) {
+					backgroundRefreshInterrupted = false;
+					triggerBackgroundRefresh();
+				}
 			});
 	});
 
@@ -652,63 +865,102 @@
 		);
 	}
 
+	function restoreDocsFromHash() {
+		if (!window.location.hash) {
+			return;
+		}
+		const docId = window.location.hash.replace(/^#/, '');
+		if (!docId) {
+			return;
+		}
+		const button = qsa('.gops-docs__nav-link').find(function (item) {
+			return item.getAttribute('data-gops-doc-id') === docId;
+		});
+		if (button) {
+			loadDocsButton(button, false);
+		}
+	}
+
 	// Run DOM adjustments
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', function () {
 			styleFreemius();
 			moveNotices();
+			restoreDocsFromHash();
 			applyFreePluginExternalTabTargets();
 			triggerBackgroundRefresh();
 		});
 	} else {
 		styleFreemius();
 		moveNotices();
+		restoreDocsFromHash();
 		applyFreePluginExternalTabTargets();
 		triggerBackgroundRefresh();
 	}
 
-	function triggerBackgroundRefresh() {
-		const root = qs('.gops-admin');
-		if (root && root.dataset.gopsRefresh === '1') {
-			const loader = qs('.gops-header-loader', root);
-			if (loader) {
-				loader.style.display = 'block';
-			}
-			const tiles = qsa('.gops-tile');
-			const items = tiles.map(function (tile) {
-				const slug = tile.dataset.gopsTile;
-				const versionEl = qs('.gops-tile__version', tile);
-				const version = versionEl
-					? versionEl.textContent.replace('v', '').trim()
-					: '0';
-				return { slug, version };
-			});
-
-			ajaxRequest('gops_check_suite_updates', {
-				items: JSON.stringify(items),
-			})
-				.done(function (resp) {
-					if (resp && resp.success && resp.data) {
-						const data = resp.data;
-						if (data.tiles) {
-							Object.keys(data.tiles).forEach(function (slug) {
-								replaceTileHtml(slug, data.tiles[slug]);
-							});
-						}
-						if (typeof data.updates_count === 'number') {
-							updateUpdatesCount(
-								data.updates_count,
-								data.updatable_count
-							);
-						}
+	function applyRefreshResponse(resp) {
+		if (resp && resp.success && resp.data) {
+			const data = resp.data;
+			if (data.tiles) {
+				Object.keys(data.tiles).forEach(function (slug) {
+					if (!recentlyModifiedSlugs.has(slug)) {
+						replaceTileHtml(slug, data.tiles[slug]);
 					}
-				})
-				.always(function () {
+				});
+			}
+			if (typeof data.updates_count === 'number') {
+				updateUpdatesCount(data.updates_count, data.updatable_count);
+			}
+		}
+	}
+
+	function triggerBackgroundRefresh() {
+		// Don't stack refreshes.
+		if (backgroundRefreshXhr) {
+			return;
+		}
+		const root = qs('.gops-admin');
+		if (!root || root.dataset.gopsRefresh !== '1') {
+			return;
+		}
+		const loader = qs('.gops-header-loader', root);
+		if (loader) {
+			loader.style.display = 'block';
+		}
+		const tiles = qsa('.gops-tile');
+		const items = tiles.map(function (tile) {
+			const slug = tile.dataset.gopsTile;
+			const versionEl = qs('.gops-tile__version', tile);
+			const version = versionEl
+				? versionEl.textContent.replace('v', '').trim()
+				: '0';
+			return { slug, version };
+		});
+
+		// Step 1: BrightLeaf API check (fast — uses cached WP transient for active plugins).
+		backgroundRefreshXhr = ajaxRequest('gops_check_suite_updates', {
+			items: JSON.stringify(items),
+		})
+			.done(applyRefreshResponse)
+			.always(function (_data, status) {
+				backgroundRefreshXhr = null;
+				if (status === 'abort') {
 					if (loader) {
 						loader.style.display = 'none';
 					}
-				});
-		}
+					return;
+				}
+				// Step 2: Freemius + WP.org refresh (slow — fires after step 1 so step 1
+				// results are already visible and this can be aborted by user actions).
+				backgroundRefreshXhr = ajaxRequest('gops_refresh_updates')
+					.done(applyRefreshResponse)
+					.always(function () {
+						backgroundRefreshXhr = null;
+						if (loader) {
+							loader.style.display = 'none';
+						}
+					});
+			});
 	}
 	function applyFreePluginExternalTabTargets() {
 		try {

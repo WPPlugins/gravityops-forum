@@ -132,7 +132,12 @@ class TrustedLogin {
 			'menfgf_fs',  // Mass Email
 			'rfsgf_fs',   // Recurring Submissions
 			'kvfgv_fs',   // Kanban View
-		// 'gravityops_forum_fs', // Forum
+			'gravityops_forum_fs', // Forum
+			'gocharts_fs',         // Charts
+			'gomm_fs',            // Multi Media
+			'golfv_fs',           // Live Field Validation
+            'gomps_fs',           // Multi Path Step
+			'gowsr_fs',           // Workflow Step Runner
 		];
 
 		foreach ( $fs_getters as $func ) {
@@ -206,38 +211,3 @@ class TrustedLogin {
 		return trailingslashit( $assets['base_url'] ) . 'css/trustedlogin.css';
 	}
 }
-
-
-/**
- * Send TrustedLogin webhook payloads as JSON.
- */
-add_filter(
-    'http_request_args',
-    function ( $args, $url ) {
-        if ( ! is_string( $url ) || false === strpos( $url, '/wp-json/trustedlogin/v1/webhook' ) ) {
-            return $args;
-        }
-
-        if ( empty( $args['body'] ) || ! is_array( $args['body'] ) ) {
-            return $args;
-        }
-
-        $encoded = wp_json_encode( $args['body'] );
-        if ( false === $encoded ) {
-            return $args;
-        }
-
-        $headers = [];
-        if ( isset( $args['headers'] ) && is_array( $args['headers'] ) ) {
-            $headers = $args['headers'];
-        }
-
-        $headers['Content-Type'] = 'application/json; charset=utf-8';
-        $args['headers']         = $headers;
-        $args['body']            = $encoded;
-
-        return $args;
-    },
-    10,
-    2
-);

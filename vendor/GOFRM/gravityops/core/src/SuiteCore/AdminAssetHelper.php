@@ -2,6 +2,8 @@
 
 namespace GOFRM\GravityOps\Core\SuiteCore;
 
+use GOFRM\GravityOps\Core\Utils\AssetHelper;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -48,24 +50,33 @@ class AdminAssetHelper {
 		$assets  = $this->core->shell()->resolve_assets_urls();
 		$version = SuiteCore::VERSION;
 
+		// Cache-bust on the asset's file modification time so library updates surface
+		// without requiring a SuiteCore::VERSION bump. Paths are resolved relative to
+		// this class so it works for both the symlinked dev copy and built vendor copies.
+		$assets_path = dirname( __DIR__, 2 ) . '/assets/';
+		$ver         = static function ( string $relative_path ) use ( $assets_path, $version ): string {
+			$file = $assets_path . $relative_path;
+			return file_exists( $file ) ? AssetHelper::get_file_version( $file ) : $version;
+		};
+
 		if ( empty( $assets['css'] ) && empty( $assets['js'] ) && empty( $assets['menu_css'] ) ) {
 			return false;
 		}
 
 		// Load minimal menu/icon CSS globally or on GF pages.
 		if ( ! empty( $assets['menu_css'] ) ) {
-			wp_enqueue_style( 'gravityops-menu', $assets['menu_css'], [], $version );
+			wp_enqueue_style( 'gravityops-menu', $assets['menu_css'], [], $ver( 'css/menu.css' ) );
 		}
 
 		// Load the full admin UI CSS only on our shell or Freemius pages.
 		if ( ! empty( $assets['css'] ) && ( $is_shell_page || $is_freemius ) ) {
-			wp_enqueue_style( 'gravityops-admin', $assets['css'], [ 'gravityops-menu' ], $version );
+			wp_enqueue_style( 'gravityops-admin', $assets['css'], [ 'gravityops-menu' ], $ver( 'css/admin.css' ) );
 		}
 
 		// We only need the JS on our shell pages or Freemius pages where we inject tabs.
 		if ( $is_shell_page || $is_freemius ) {
 			if ( ! empty( $assets['js'] ) ) {
-				wp_enqueue_script( 'gravityops-admin', $assets['js'], [ 'jquery' ], $version, true );
+				wp_enqueue_script( 'gravityops-admin', $assets['js'], [ 'jquery' ], $ver( 'js/admin.js' ), true );
 				wp_localize_script(
 					'gravityops-admin',
 					'gopsAdmin',
@@ -80,7 +91,7 @@ class AdminAssetHelper {
 			// On Freemius pages also load a small override stylesheet to hide native tabs safely.
 			if ( $is_freemius && ! empty( $assets['css'] ) ) {
 				$fs_css = trailingslashit( dirname( $assets['css'] ) ) . 'freemius.css';
-				wp_enqueue_style( 'gravityops-freemius', $fs_css, [ 'gravityops-admin' ], $version );
+				wp_enqueue_style( 'gravityops-freemius', $fs_css, [ 'gravityops-admin' ], $ver( 'css/freemius.css' ) );
 			}
 		}
 

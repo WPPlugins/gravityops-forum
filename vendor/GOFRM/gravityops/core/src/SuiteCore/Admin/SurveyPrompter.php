@@ -14,6 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SurveyPrompter {
 
+	private const STATE_SCHEDULED    = 'scheduled';
+	private const STATE_READY        = 'ready';
+	private const STATE_COMPLETED    = 'completed';
+	private const STATE_SKIPPED      = 'skipped';
+	private const STATE_REMIND_LATER = 'remind_later';
+
 	/**
 	 * Prefix used for option keys and field names.
 	 *
@@ -79,7 +85,7 @@ class SurveyPrompter {
 		$plugin_title,
 		$plugin_version,
 		$plan_resolver,
-		$capability = 'manage_options',
+		$capability = 'gform_full_access',
 		$endpoint = 'https://brightleafdigital.io/wp-json/gf/v2/forms/31/submissions',
 		$delay = 5 * DAY_IN_SECONDS
 	) {
@@ -102,9 +108,10 @@ class SurveyPrompter {
 	 * @return void
 	 */
 	public function init() {
+		$this->migrate_legacy_state();
 		$this->handle_submission();
-		$this->maybe_schedule();
-		add_action( "{$this->prefix}survey", [ $this, 'maybe_render_notice' ] );
+		$this->advance_state();
+		$this->maybe_render_notice();
 	}
 
 	/**
@@ -114,7 +121,11 @@ class SurveyPrompter {
 	 */
 	public function maybe_render_notice() {
 		if ( ! current_user_can( $this->capability ) ) {
-			delete_option( "{$this->prefix}survey_status" );
+			return;
+		}
+
+		$status = $this->get_status();
+		if ( self::STATE_READY !== $status['state'] ) {
 			return;
 		}
 
@@ -249,17 +260,31 @@ class SurveyPrompter {
 	 */
 	private function handle_submission() {
 		$action = isset( $_POST[ "{$this->prefix}survey_submit" ] ) ? sanitize_text_field( wp_unslash( $_POST[ "{$this->prefix}survey_submit" ] ) ) : '';
-		if ( ! $action || 'skip' === $action ) {
+		if ( ! in_array( $action, [ 'done', 'remind', 'skip' ], true ) ) {
 			return;
 		}
 
-		if ( 'remind' === $action ) {
-			delete_option( "{$this->prefix}survey_status" );
+		if ( ! current_user_can( $this->capability ) ) {
 			return;
 		}
 
 		$nonce = isset( $_POST[ "{$this->prefix}survey_nonce" ] ) ? sanitize_text_field( wp_unslash( $_POST[ "{$this->prefix}survey_nonce" ] ) ) : '';
 		if ( ! wp_verify_nonce( $nonce, "{$this->prefix}do_survey" ) ) {
+			return;
+		}
+
+		$status = $this->get_status();
+		if ( self::STATE_READY !== $status['state'] ) {
+			return;
+		}
+
+		if ( 'skip' === $action ) {
+			$this->update_status( self::STATE_SKIPPED );
+			return;
+		}
+
+		if ( 'remind' === $action ) {
+			$this->update_status( self::STATE_REMIND_LATER, time() + $this->delay );
 			return;
 		}
 
@@ -310,6 +335,8 @@ class SurveyPrompter {
 			return;
 		}
 
+		$this->update_status( self::STATE_COMPLETED );
+
 		add_action(
 			'admin_notices',
 			function () {
@@ -323,7 +350,7 @@ class SurveyPrompter {
 	}
 
 	/**
-	 * Displays an error notice and clears the survey status flag.
+	 * Displays an error notice while leaving the survey ready for another attempt.
 	 *
 	 * @return void
 	 */
@@ -338,22 +365,85 @@ class SurveyPrompter {
 				<?php
 			}
 		);
-		delete_option( "{$this->prefix}survey_status" );
 	}
 
 	/**
-	 * Schedules the survey prompt if it hasn't been scheduled yet.
+	 * Converts the legacy boolean state and removes its scheduled callback.
 	 *
 	 * @return void
 	 */
-	private function maybe_schedule() {
-		$survey_status = get_option( "{$this->prefix}survey_status" );
-		if ( ! $survey_status ) {
-			update_option( "{$this->prefix}survey_status", true );
-			if ( ! wp_next_scheduled( "{$this->prefix}survey" ) ) {
-				wp_schedule_single_event( time() + $this->delay, "{$this->prefix}survey" );
+	private function migrate_legacy_state() {
+		$status = get_option( "{$this->prefix}survey_status", null );
+		$hook   = "{$this->prefix}survey";
+
+		if ( is_array( $status ) && isset( $status['state'] ) ) {
+			if ( wp_next_scheduled( $hook ) ) {
+				wp_clear_scheduled_hook( $hook );
 			}
+			return;
 		}
+
+		if ( $status ) {
+			$due_at = wp_next_scheduled( $hook );
+			if ( $due_at && $due_at > time() ) {
+				$this->update_status( self::STATE_SCHEDULED, $due_at );
+			} else {
+				$this->update_status( self::STATE_READY );
+			}
+		} else {
+			$this->update_status( self::STATE_SCHEDULED, time() + $this->delay );
+		}
+
+		if ( wp_next_scheduled( $hook ) ) {
+			wp_clear_scheduled_hook( $hook );
+		}
+	}
+
+	/**
+	 * Moves a due scheduled or postponed survey into the ready state.
+	 *
+	 * @return void
+	 */
+	private function advance_state() {
+		$status = $this->get_status();
+		if (
+			in_array( $status['state'], [ self::STATE_SCHEDULED, self::STATE_REMIND_LATER ], true )
+			&& $status['due_at'] <= time()
+		) {
+			$this->update_status( self::STATE_READY );
+		}
+	}
+
+	/**
+	 * Returns the normalized survey status.
+	 *
+	 * @return array{state:string,due_at:int}
+	 */
+	private function get_status() {
+		$status = get_option( "{$this->prefix}survey_status", [] );
+
+		return [
+			'state'  => isset( $status['state'] ) && is_string( $status['state'] ) ? $status['state'] : self::STATE_SCHEDULED,
+			'due_at' => isset( $status['due_at'] ) ? absint( $status['due_at'] ) : 0,
+		];
+	}
+
+	/**
+	 * Persists a survey lifecycle state.
+	 *
+	 * @param string $state  Lifecycle state.
+	 * @param int    $due_at Timestamp at which a delayed state becomes ready.
+	 *
+	 * @return void
+	 */
+	private function update_status( $state, $due_at = 0 ) {
+		update_option(
+			"{$this->prefix}survey_status",
+			[
+				'state'  => $state,
+				'due_at' => absint( $due_at ),
+			]
+		);
 	}
 
 	/**

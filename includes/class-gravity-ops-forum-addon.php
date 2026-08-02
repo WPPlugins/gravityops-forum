@@ -134,6 +134,29 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     private $processing_results = [];
 
     /**
+     * Icon shown next to the plugin's Gravity Forms settings tab.
+     *
+     * @return string
+     */
+    public function get_menu_icon() {
+        return ( SuiteCore::instance()->suite_menu()->get_plugin_icon_url( $this->_slug ) ?: parent::get_menu_icon() );
+    }
+
+    /**
+     * Redirects the Gravity Forms settings tab to this plugin's GravityOps page.
+     *
+     * Defining this method makes Gravity Forms register the settings tab and its icon
+     * ( GFAddOn::has_plugin_settings_page() ); the override forwards the click to the
+     * dedicated GravityOps page rather than rendering a settings form here.
+     *
+     * @return void
+     */
+    public function plugin_settings_page() {
+        wp_safe_redirect( esc_url_raw( admin_url( 'admin.php?page=' . $this->_slug ) ) );
+        exit;
+    }
+
+    /**
      * Get the instance of the repository.
      *
      * @return Gravity_Ops_Forum_Repository
@@ -935,6 +958,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         SuiteCore::instance()->shell()->register_plugin_page( $this->_slug, [
             'title'      => $this->_title,
             'menu_title' => $this->_short_title,
+            'docs_path'  => dirname( __DIR__ ) . '/docs',
             'tabs'       => array_merge( [
                 'forums'        => [
                     'label'    => 'Forums',
@@ -957,9 +981,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     'callback' => [$this, 'render_access_tab'],
                 ],
                 'help'          => [
-                    'label'    => 'Help',
-                    'type'     => 'render',
-                    'callback' => [$this, 'render_help_tab'],
+                    'label' => 'Help',
+                    'type'  => 'help',
                 ],
             ], $this->get_freemius_tabs() ),
         ] );
@@ -993,16 +1016,13 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @return array
      */
     private function get_freemius_tabs() {
-        $tabs = SuiteCore::instance()->shell()->freemius_tabs(
+        return SuiteCore::instance()->shell()->freemius_tabs(
             $this->_slug,
             [],
             '',
-            false
+            false,
+            gofrm_fs()
         );
-        if ( !gofrm_fs()->is_registered() ) {
-            unset($tabs['account']);
-        }
-        return $tabs;
     }
 
     /**
@@ -1708,19 +1728,6 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $this->display_persistent_notices();
         $this->render_admin_view( 'settings', [
             'addon' => $this,
-        ] );
-    }
-
-    /**
-     * Render the help tab in the GravityOps shell.
-     */
-    public function render_help_tab() {
-        SuiteCore::instance()->shell()->render_help_tab( [
-            'Learn More'             => 'https://brightleafdigital.io/gravityops-forum/',
-            'Docs'                   => 'https://brightleafdigital.io/gravityops-forum/#docs',
-            'Community Forum'        => 'https://brightleafdigital.io/community/',
-            'Open a support request' => 'https://brightleafdigital.io/support/',
-            'Join the community'     => 'https://brightleafdigital.io/plugintomember',
         ] );
     }
 

@@ -45,6 +45,13 @@ class AdminShell {
      */
     private array $extra_shell_pages = [];
 
+    /**
+     * Current help tab catalog slug while rendering a page.
+     *
+     * @var string
+     */
+    private string $current_help_slug = '';
+
     // Note: We render the header inside the page callback to control vertical order
     // and then relocate notices via JS. No special wrapper tracking is needed.
 
@@ -79,16 +86,18 @@ class AdminShell {
      * Usage:
      *   $tabs = array_merge(
      *       [ 'overview' => [ 'label' => 'Overview', 'type' => 'render', 'callback' => ... ] ],
-     *       \GravityOps\Core\SuiteCore\Admin\AdminShell::freemius_tabs( 'plugin-slug' )
+     *       SuiteCore::instance()->shell()->freemius_tabs( 'plugin-slug' )
      *   );
      *
      * @param string               $plugin_slug Base plugin slug used for admin pages.
      * @param array<string,string> $labels Optional custom labels for the three tabs: [ 'account' => 'Account', 'affiliation' => 'Affiliation', 'pricing' => 'Pricing' ].
      * @param string               $freemius_slug Optional Freemius base slug override.
+     * @param bool                 $show_freemius_affiliation Whether to show the affiliation tab. Defaults to true.
+     * @param object|null          $freemius Freemius SDK instance used to enforce registration and white-label policy.
      *
      * @return array<string,array<string,string>> Tabs config array suitable to merge with register_plugin_page() tabs.
      */
-    public function freemius_tabs( $plugin_slug, $labels = [], $freemius_slug = '' ) {
+    public function freemius_tabs( $plugin_slug, $labels = [], $freemius_slug = '', $show_freemius_affiliation = true, $freemius = null ) {
         $default_labels = [
             'account'     => 'Account',
             'affiliation' => 'Affiliation',
@@ -99,23 +108,46 @@ class AdminShell {
         // differs from the SDK menu slug (e.g., hyphenated vs underscored).
         $fs_slug = $freemius_slug ?: $plugin_slug;
 
-        return [
-            'account'     => [
-                'label' => $labels['account'],
-                'type'  => 'link',
-                'url'   => admin_url( 'admin.php?page=' . $fs_slug . '-account' ),
-            ],
-            'affiliation' => [
-                'label' => $labels['affiliation'],
-                'type'  => 'link',
-                'url'   => admin_url( 'admin.php?page=' . $fs_slug . '-affiliation' ),
-            ],
-            'pricing'     => [
-                'label' => $labels['pricing'],
-                'type'  => 'link',
-                'url'   => admin_url( 'admin.php?page=' . $fs_slug . '-pricing' ),
-            ],
+        $tabs = [
+			'account' => [
+				'label' => $labels['account'],
+				'type'  => 'link',
+				'url'   => admin_url( 'admin.php?page=' . $fs_slug . '-account' ),
+			],
+			'pricing' => [
+				'label' => $labels['pricing'],
+				'type'  => 'link',
+				'url'   => admin_url( 'admin.php?page=' . $fs_slug . '-pricing' ),
+			],
         ];
+
+        if ( $show_freemius_affiliation ) {
+            $tabs['affiliation'] = [
+				'label' => $labels['affiliation'],
+				'type'  => 'link',
+				'url'   => admin_url( 'admin.php?page=' . $fs_slug . '-affiliation' ),
+            ];
+        } else {
+            $tabs['affiliation'] = [
+				'label' => 'Affiliation',
+				'type'  => 'link',
+				'url'   => 'https://brightleafdigital.io/affiliate/',
+            ];
+        }
+
+        if ( is_object( $freemius ) ) {
+            if ( method_exists( $freemius, 'is_registered' ) && ! $freemius->is_registered() ) {
+                unset( $tabs['account'] );
+            }
+
+            $is_whitelabeled = method_exists( $freemius, 'is_whitelabeled' ) && $freemius->is_whitelabeled();
+            $is_agency       = method_exists( $freemius, 'is_plan_or_trial' ) && $freemius->is_plan_or_trial( 'agency' );
+            if ( $is_whitelabeled || $is_agency ) {
+                unset( $tabs['pricing'], $tabs['affiliation'] );
+            }
+        }
+
+        return $tabs;
     }
 
     /**
@@ -347,10 +379,14 @@ class AdminShell {
     /**
      * Render a standard Help tab card.
      *
-     * @param array<string,string> $links Label => URL map. Will be output in order provided.
+     * Legacy callers may still pass a link array; user-defined PHP methods allow
+     * extra arguments, and this method intentionally ignores them.
+     *
      * @return void
      */
-    public function render_help_tab( $links ) {
+    public function render_help_tab() {
+        $links = $this->build_help_links();
+
         echo '<div class="gops-card">';
         echo '<h2 class="gops-title" style="margin:0 0 8px;">Help</h2>';
         echo '<ul style="margin:0; padding-left:18px; line-height:1.7;">';
@@ -365,6 +401,37 @@ class AdminShell {
         echo '<a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=gravity_ops_support' ) ) . '">Grant Support Access</a>';
         echo '</div>';
         echo '</div>';
+    }
+
+    /**
+     * Build standard help links for the current plugin page.
+     *
+     * @return array<string,string>
+     */
+    private function build_help_links() {
+        $links = [
+			'Docs'                   => 'https://brightleafdigital.io/bld-docs/',
+			'Community forum'        => 'https://brightleafdigital.io/community/',
+			'Open a support request' => 'https://brightleafdigital.io/support/',
+			'Join the community'     => 'https://brightleafdigital.io/plugintomember',
+        ];
+
+        $slug = $this->current_help_slug;
+        if ( '' === $slug && isset( $_GET['page'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            $slug = sanitize_key( wp_unslash( $_GET['page'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        }
+
+        $item = $this->core->catalog()->find( $slug );
+        if ( ! $item || empty( $item['marketing_url'] ) ) {
+            return $links;
+        }
+
+        return array_merge(
+            [
+				'Learn More' => (string) $item['marketing_url'],
+            ],
+            $links
+        );
     }
 
     /**
@@ -414,16 +481,76 @@ class AdminShell {
             'capability'    => 'manage_options',
             'subtitle'      => '',
             'links'         => [],
-            'tabs'          => [], // array id => [ 'label' => '', 'type' => 'render|link', 'callback' => callable, 'url' => '' ]
+            'tabs'          => [], // array id => [ 'label' => '', 'type' => 'render|link|help', 'callback' => callable, 'url' => '' ]
             'render'        => null, // callable to render the whole page content (used if no tabs)
             'freemius_slug' => '',
             'hide_header'   => false,
+            'help'          => false,
+            'docs_path'     => '',
+            'docs_after'    => 'overview',
         ];
         $merged   = array_merge( $defaults, $args );
         if ( empty( $merged['freemius_slug'] ) ) {
             $merged['freemius_slug'] = $slug;
         }
+        if ( ! is_array( $merged['tabs'] ) ) {
+            $merged['tabs'] = [];
+        }
+        $this->maybe_add_docs_tab( $merged );
+        if ( ! empty( $merged['help'] ) && empty( $merged['tabs']['help'] ) ) {
+            $merged['tabs']['help'] = [
+				'label' => 'Help',
+				'type'  => 'help',
+            ];
+        } elseif ( isset( $merged['tabs']['help'] ) && true === $merged['tabs']['help'] ) {
+            $merged['tabs']['help'] = [
+				'label' => 'Help',
+				'type'  => 'help',
+            ];
+        }
         $this->pages[ $slug ] = $merged;
+    }
+
+    /**
+     * Add a runtime Markdown docs tab when a docs directory is registered.
+     *
+     * @param array $args Page configuration, passed by reference.
+     * @return void
+     */
+    private function maybe_add_docs_tab( array &$args ): void {
+        $docs_path = is_string( $args['docs_path'] ?? '' ) ? untrailingslashit( $args['docs_path'] ) : '';
+        if ( '' === $docs_path || ! is_dir( $docs_path ) || isset( $args['tabs']['docs'] ) ) {
+            return;
+        }
+
+        $capability = is_string( $args['capability'] ?? '' ) ? $args['capability'] : 'manage_options';
+        $page_slug  = is_string( $args['slug'] ?? '' ) ? $args['slug'] : '';
+
+        $docs_tab = [
+            'label'    => 'Docs',
+            'type'     => 'render',
+            'callback' => static function () use ( $docs_path, $page_slug, $capability ): void {
+                ( new DocsRenderer( $docs_path, $page_slug, $capability ) )->render();
+            },
+        ];
+
+        $tabs          = $args['tabs'];
+        $docs_after    = is_string( $args['docs_after'] ?? '' ) ? $args['docs_after'] : 'overview';
+        $ordered_tabs  = [];
+        $inserted_docs = false;
+        foreach ( $tabs as $id => $tab ) {
+            $ordered_tabs[ $id ] = $tab;
+            if ( $docs_after === $id ) {
+                $ordered_tabs['docs'] = $docs_tab;
+                $inserted_docs        = true;
+            }
+        }
+
+        if ( ! $inserted_docs ) {
+            $ordered_tabs = [ 'docs' => $docs_tab ] + $tabs;
+        }
+
+        $args['tabs'] = $ordered_tabs;
     }
 
     /**
@@ -459,13 +586,8 @@ class AdminShell {
                 $cap = $args['capability'];
             }
 
-            $parent = 'gravity_ops';
-            if ( 'gravity_ops_support' === $slug ) {
-                $parent = null;
-            }
-
             add_submenu_page(
-                $parent,
+                null,
                 $args['title'] ?? $slug,
                 $args['menu_title'] ?? ( $args['title'] ?? $slug ),
                 $cap,
@@ -573,6 +695,7 @@ class AdminShell {
         // Defer adding menus until after all plugins have registered.
         add_action( 'admin_menu', [ $this, 'register_menus' ], 99 );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+        add_action( 'wp_ajax_gops_load_doc', [ $this, 'ajax_load_doc' ] );
 
         // Initialize TrustedLogin on all page loads (for auth redirects and background tasks).
         $this->core->trusted_login();
@@ -581,6 +704,75 @@ class AdminShell {
         $this->register_support_page();
 
         $this->did_boot = true;
+    }
+
+    /**
+     * Load a single Markdown docs article for a registered shell page.
+     *
+     * @return void
+     */
+    public function ajax_load_doc(): void {
+        $nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['nonce'] ) ) : '';
+        if ( ! wp_verify_nonce( $nonce, 'gops_admin' ) ) {
+            wp_send_json_error( [ 'message' => 'Security check failed. Refresh and try again.' ], 403 );
+        }
+
+        $page  = isset( $_POST['page'] ) ? sanitize_key( wp_unslash( $_POST['page'] ) ) : '';
+        $doc   = isset( $_POST['doc'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['doc'] ) ) : '';
+        $token = isset( $_POST['token'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['token'] ) ) : '';
+
+        $context = $this->get_docs_ajax_context( $token, $page );
+        if ( empty( $doc ) || empty( $context['docs_path'] ) ) {
+            wp_send_json_error( [ 'message' => 'The requested doc could not be found.' ], 404 );
+        }
+
+        if ( ! current_user_can( $context['capability'] ) ) {
+            wp_send_json_error( [ 'message' => 'You do not have permission to view this documentation.' ], 403 );
+        }
+
+        $docs_path = $context['docs_path'];
+        if ( '' === $docs_path || ! is_dir( $docs_path ) ) {
+            wp_send_json_error( [ 'message' => 'Documentation is not available for this plugin.' ], 404 );
+        }
+
+        $article = ( new DocsRenderer( $docs_path ) )->get_article( $doc );
+        if ( empty( $article ) ) {
+            wp_send_json_error( [ 'message' => 'The requested doc could not be loaded.' ], 404 );
+        }
+
+        wp_send_json_success( $article );
+    }
+
+    /**
+     * Resolve docs AJAX context from a render-time token, with page registry fallback.
+     *
+     * @param string $token Docs access token.
+     * @param string $page Page slug.
+     * @return array{docs_path:string,capability:string}
+     */
+    private function get_docs_ajax_context( string $token, string $page ): array {
+        if ( '' !== $token ) {
+            $stored = get_transient( 'gops_docs_' . $token );
+            if ( is_array( $stored ) && ! empty( $stored['docs_path'] ) ) {
+                return [
+                    'docs_path'  => is_string( $stored['docs_path'] ) ? $stored['docs_path'] : '',
+                    'capability' => is_string( $stored['capability'] ?? '' ) ? $stored['capability'] : 'manage_options',
+                ];
+            }
+        }
+
+        if ( '' !== $page && ! empty( $this->pages[ $page ] ) ) {
+            $args = $this->pages[ $page ];
+            return [
+                'docs_path'  => is_string( $args['docs_path'] ?? '' ) ? $args['docs_path'] : '',
+                'capability' => is_string( $args['capability'] ?? '' ) ? $args['capability'] : 'manage_options',
+            ];
+        }
+
+        return [
+            'docs_path'  => '',
+            'capability' => 'manage_options',
+        ];
     }
 
     /**
@@ -622,7 +814,7 @@ class AdminShell {
         $hide_header = ! empty( $args['hide_header'] );
 
         // Always render full wrapper + header here; notices will be relocated via JS beneath the header.
-        echo '<div class="wrap gops-admin' . ( $hide_header ? ' gops-hide-header' : '' ) . '">';
+        echo '<div class="wrap gops-admin' . ( $hide_header ? ' gops-hide-header' : '' ) . '" data-gops-nonce="' . esc_attr( wp_create_nonce( 'gops_admin' ) ) . '" data-gops-ajax="' . esc_attr( admin_url( 'admin-ajax.php' ) ) . '">';
         if ( ! $hide_header ) {
             $this->render_header_only( $args );
         }
@@ -650,7 +842,12 @@ class AdminShell {
         if ( ! empty( $tabs ) && isset( $tabs[ $active ] ) ) {
             $tab  = $tabs[ $active ];
             $type = $tab['type'] ?? 'render';
-            if ( 'render' === $type && isset( $tab['callback'] ) && is_callable( $tab['callback'] ) ) {
+            if ( 'help' === $type ) {
+                $previous_help_slug      = $this->current_help_slug;
+                $this->current_help_slug = $tab['slug'] ?? ( $args['slug'] ?? $slug );
+                $this->render_help_tab();
+                $this->current_help_slug = $previous_help_slug;
+            } elseif ( 'render' === $type && isset( $tab['callback'] ) && is_callable( $tab['callback'] ) ) {
                 call_user_func( $tab['callback'] );
             }
         } elseif ( isset( $args['render'] ) && is_callable( $args['render'] ) ) {

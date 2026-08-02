@@ -114,7 +114,7 @@ class SuiteMenu {
             $tile_target = '_blank';
         } elseif ( $is_active ) {
             $has_shell_page = $this->core->shell()->has_page( $slug );
-            $tile_url       = $has_shell_page ? admin_url( 'admin.php?page=' . $slug . '&src=gops-dashboard' ) : '#';
+            $tile_url       = admin_url( 'admin.php?page=' . $slug . '&src=gops-dashboard' );
         } else {
             $tile_url = '#';
         }
@@ -1344,7 +1344,7 @@ class SuiteMenu {
                 [
 					'headers' => [ 'Content-Type' => 'application/json' ],
 					'body'    => wp_json_encode( [ 'items' => $sanitized_items ] ),
-					'timeout' => 15,
+					'timeout' => 5,
                 ]
         );
 
@@ -1356,10 +1356,6 @@ class SuiteMenu {
         // Proceed with hydration using sanitized data
         $items             = $this->core->catalog()->all();
         $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
-
-        // Trigger native refreshes for active plugins BEFORE injecting placeholders.
-        // This ensures active SDKs (Freemius) don't immediately clear our placeholders.
-        $this->refresh_updates_for_active_plugins( $items );
 
         // Persist snippet results into the update_plugins transient for inactive plugins.
         if ( ! empty( $snippet_results ) ) {

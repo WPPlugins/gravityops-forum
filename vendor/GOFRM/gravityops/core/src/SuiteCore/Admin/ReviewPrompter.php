@@ -43,23 +43,36 @@ class ReviewPrompter {
      */
     private $review_url_or_params;
 
+	/**
+	 * Capability required to view and act on the prompt.
+	 *
+	 * @var string
+	 */
+	private $capability;
+
     /**
      * Constructor method to initialize the class properties.
      *
      * @param string       $prefix A unique prefix used for options and notices.
      * @param string       $plugin_title The title of the plugin.
      * @param string|array $review_url_or_params The URL for submitting a review.
+	 * @param string       $capability Capability required to view and act on the prompt.
      */
-	public function __construct( $prefix, $plugin_title, $review_url_or_params ) {
+	public function __construct( $prefix, $plugin_title, $review_url_or_params, $capability = 'gform_full_access' ) {
 		$this->prefix               = $prefix;
 		$this->plugin_title         = $plugin_title;
 		$this->review_url_or_params = $review_url_or_params;
+		$this->capability           = $capability;
 	}
 
 	/**
 	 * Initialize the hooks.
 	 */
 	public function init() {
+		if ( ! current_user_can( $this->capability ) ) {
+			return;
+		}
+
 		$this->handle_review_action();
 	}
 
@@ -67,9 +80,13 @@ class ReviewPrompter {
 	 * Checks conditions and adds the admin notice if met.
 	 *
 	 * @param int $current_count The current usage count (e.g., tasks created).
-	 * @param int $threshold     The number to exceed before showing the notice (e.g., 50).
+	 * @param int $threshold     The number to reach before showing the notice (e.g., 50).
 	 */
 	public function maybe_show_review_request( $current_count, $threshold ) {
+		if ( ! current_user_can( $this->capability ) ) {
+			return;
+		}
+
 		$rating_asked = get_option( $this->prefix . 'rating_asked' );
 
 		// Check if already asked or if "remind me later" cookie exists
@@ -77,7 +94,7 @@ class ReviewPrompter {
 			return;
 		}
 
-		if ( $current_count > $threshold ) {
+		if ( $current_count >= $threshold ) {
 			$this->render_notice();
 		}
 	}
@@ -91,6 +108,10 @@ class ReviewPrompter {
 		$submitted  = isset( $_POST[ $action_key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $action_key ] ) ) : false;
 
 		if ( $submitted ) {
+			if ( ! current_user_can( $this->capability ) ) {
+				return;
+			}
+
 			$nonce = isset( $_POST[ $nonce_key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $nonce_key ] ) ) : '';
 
 			if ( wp_verify_nonce( $nonce, $this->prefix . 'rating_asked' ) ) {
@@ -124,6 +145,10 @@ class ReviewPrompter {
 	 * Renders the actual HTML admin notice.
 	 */
 	public function render_notice() {
+		if ( ! current_user_can( $this->capability ) ) {
+			return;
+		}
+
         if ( is_string( $this->review_url_or_params ) ) {
             $url = $this->review_url_or_params;
         } else {

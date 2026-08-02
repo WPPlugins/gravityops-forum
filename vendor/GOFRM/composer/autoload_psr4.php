@@ -7,5 +7,11 @@ $baseDir = dirname(dirname($vendorDir));
 
 return array(
     'GOFRM\\TrustedLogin\\' => array($vendorDir . '/trustedlogin/client/src'),
+    'GOFRM\\Symfony\\Polyfill\\Php80\\' => array($vendorDir . '/symfony/polyfill-php80'),
+    'GOFRM\\Psr\\EventDispatcher\\' => array($vendorDir . '/psr/event-dispatcher/src'),
+    'GOFRM\\Nette\\' => array($vendorDir . '/nette/schema/src', $vendorDir . '/nette/utils/src'),
+    'GOFRM\\League\\Config\\' => array($vendorDir . '/league/config/src'),
+    'GOFRM\\League\\CommonMark\\' => array($vendorDir . '/league/commonmark/src'),
     'GOFRM\\GravityOps\\Core\\' => array($vendorDir . '/gravityops/core/src'),
+    'GOFRM\\Dflydev\\DotAccessData\\' => array($vendorDir . '/dflydev/dot-access-data/src'),
 );

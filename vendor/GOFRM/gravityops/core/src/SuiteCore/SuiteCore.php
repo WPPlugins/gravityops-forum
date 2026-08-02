@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
  */
 class SuiteCore
 {
-    public const VERSION = '2.0.2';
+    public const VERSION = '2.0.4';
     private const STATE_KEY = 'gravityops_suite_core_state';
     /**
      * Local singleton instance (per loaded copy).
@@ -198,12 +198,13 @@ class SuiteCore
      * @param string $prefix               Plugin prefix used for option keys.
      * @param string $plugin_title         Human-readable plugin title.
      * @param mixed  $review_url_or_params Review URL or configuration parameters.
+     * @param string $capability           Capability required to use the prompt.
      *
      * @return ReviewPrompter The configured review prompter.
      */
-    public function review_prompter(string $prefix, string $plugin_title, $review_url_or_params)
+    public function review_prompter(string $prefix, string $plugin_title, $review_url_or_params, string $capability = 'gform_full_access')
     {
-        return new ReviewPrompter($prefix, $plugin_title, $review_url_or_params);
+        return new ReviewPrompter($prefix, $plugin_title, $review_url_or_params, $capability);
     }
     /**
      * Create a survey prompter for the given plugin details.
@@ -218,7 +219,7 @@ class SuiteCore
      *
      * @return SurveyPrompter The configured survey prompter.
      */
-    public function survey_prompter(string $prefix, string $plugin_title, string $plugin_version, $plan_resolver, string $capability = 'manage_options', string $endpoint = 'https://brightleafdigital.io/wp-json/gf/v2/forms/31/submissions', int $delay = 5 * DAY_IN_SECONDS)
+    public function survey_prompter(string $prefix, string $plugin_title, string $plugin_version, $plan_resolver, string $capability = 'gform_full_access', string $endpoint = 'https://brightleafdigital.io/wp-json/gf/v2/forms/31/submissions', int $delay = 5 * DAY_IN_SECONDS)
     {
         return new SurveyPrompter($prefix, $plugin_title, $plugin_version, $plan_resolver, $capability, $endpoint, $delay);
     }

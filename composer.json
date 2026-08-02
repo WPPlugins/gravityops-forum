@@ -8,8 +8,8 @@
     }
   },
   "require": {
-    "gravityops/core": "2.0.2@stable",
-    "freemius/wordpress-sdk": "2.13.1"
+    "gravityops/core": "2.0.4@stable",
+    "freemius/wordpress-sdk": "2.13.4"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
@@ -21,7 +21,18 @@
       "constant_prefix": "GOFRM_",
       "packages": [
         "gravityops/core",
-        "trustedlogin/client"
+        "trustedlogin/client",
+        "league/commonmark",
+        "league/config",
+        "dflydev/dot-access-data",
+        "nette/schema",
+        "nette/utils",
+        "psr/event-dispatcher",
+        "symfony/deprecation-contracts",
+        "symfony/polyfill-php80"
+      ],
+      "exclude_packages": [
+        "freemius/wordpress-sdk"
       ],
       "delete_vendor_packages": true,
       "update_call_sites": [
