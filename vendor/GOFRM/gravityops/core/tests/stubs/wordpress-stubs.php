@@ -17,6 +17,28 @@ function sanitize_text_field( $value ): string {
 }
 
 /**
+ * Sanitizes textarea content for tests.
+ *
+ * @param mixed $value Input value.
+ *
+ * @return string
+ */
+function sanitize_textarea_field( $value ): string {
+	return trim( (string) $value );
+}
+
+/**
+ * Returns a test admin URL.
+ *
+ * @param string $path Relative admin path.
+ *
+ * @return string
+ */
+function admin_url( string $path = '' ): string {
+	return 'https://example.test/wp-admin/' . ltrim( $path, '/' );
+}
+
+/**
  * Sanitizes an identifier key.
  *
  * @param mixed $value Input value.
@@ -269,4 +291,29 @@ function esc_url( $value ): string {
  */
 function wp_nonce_field( string $action, string $name ): void {
 	echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( wp_create_nonce( $action ) ) . '">';
+}
+
+/**
+ * Throws a failed JSON response for tests.
+ *
+ * @param array $data        Response data.
+ * @param int   $status_code HTTP status.
+ *
+ * @return void
+ * @throws TestJsonResponse Always.
+ */
+function wp_send_json_error( array $data = [], int $status_code = 200 ): void {
+	throw new TestJsonResponse( $data, $status_code, false ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Test response transport.
+}
+
+/**
+ * Throws a successful JSON response for tests.
+ *
+ * @param array $data        Response data.
+ * @param int   $status_code HTTP status.
+ *
+ * @throws TestJsonResponse Always.
+ */
+function wp_send_json_success( array $data = [], int $status_code = 200 ): void {
+	throw new TestJsonResponse( $data, $status_code, true ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Test response transport.
 }

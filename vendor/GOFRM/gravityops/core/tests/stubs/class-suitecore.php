@@ -19,6 +19,19 @@ final class SuiteCore { // phpcs:ignore Generic.Classes.DuplicateClassName.Found
 	private static ?self $instance = null;
 
 	/**
+	 * Survey products exposed to tests.
+	 *
+	 * @var array<string,array<string,mixed>>
+	 */
+	public array $products = [
+		'test_' => [
+			'title'         => 'Test Plugin',
+			'version'       => '1.0.0',
+			'plan_resolver' => 'premium',
+		],
+	];
+
+	/**
 	 * Returns the shared test instance.
 	 *
 	 * @return self
@@ -37,6 +50,18 @@ final class SuiteCore { // phpcs:ignore Generic.Classes.DuplicateClassName.Found
 	public function shell(): object {
 		return new class() {
 			/**
+			 * Accepts hidden-page registrations in tests.
+			 *
+			 * @param string $slug Page slug.
+			 * @param array  $args Page arguments.
+			 *
+			 * @return void
+			 */
+			public function register_plugin_page( string $slug, array $args ): void {
+				unset( $slug, $args );
+			}
+
+			/**
 			 * Reports that no test page belongs to the shell.
 			 *
 			 * @param string $page Admin page slug.
@@ -47,6 +72,32 @@ final class SuiteCore { // phpcs:ignore Generic.Classes.DuplicateClassName.Found
 				unset( $page );
 
 				return false;
+			}
+		};
+	}
+
+	/**
+	 * Returns registered test survey products.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function survey_products(): array {
+		return $this->products;
+	}
+
+	/**
+	 * Returns a minimal survey helper used by review rendering.
+	 *
+	 * @return object
+	 */
+	public function survey_prompter(): object {
+		return new class() {
+			/**
+			 * No-op feedback script renderer.
+			 *
+			 * @return void
+			 */
+			public function render_feedback_script(): void {
 			}
 		};
 	}

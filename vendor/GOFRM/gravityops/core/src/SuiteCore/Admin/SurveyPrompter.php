@@ -10,10 +10,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Handles displaying and processing the standard GravityOps survey prompt.
+ * Handles the suite-wide GravityOps survey lifecycle and interface.
  */
 class SurveyPrompter {
 
+	private const OPTION_NAME        = 'gravityops_survey_status';
 	private const STATE_SCHEDULED    = 'scheduled';
 	private const STATE_READY        = 'ready';
 	private const STATE_COMPLETED    = 'completed';
@@ -21,255 +22,114 @@ class SurveyPrompter {
 	private const STATE_REMIND_LATER = 'remind_later';
 
 	/**
-	 * Prefix used for option keys and field names.
+	 * Legacy plugin prefixes whose survey state is migrated and removed.
+	 *
+	 * @var string[]
+	 */
+	private const LEGACY_PREFIXES = [
+		'go_f4g_',
+		'gosp_',
+		'gvfgm_',
+		'iawgf_',
+		'kvfgv_',
+		'menfgf_',
+		'rfsfgf_',
+		'gofrm_',
+		'gocharts_',
+		'gomm_',
+		'golfv_',
+		'gocsm_',
+		'gomps_',
+		'gowsr_',
+		'goaif_',
+	];
+
+	/**
+	 * SuiteCore instance.
+	 *
+	 * @var SuiteCore
+	 */
+	private SuiteCore $core;
+
+	/**
+	 * Capability required to use the survey.
 	 *
 	 * @var string
 	 */
-	private $prefix;
+	private string $capability;
 
 	/**
-	 * Plugin title for display in the survey payload.
+	 * Survey submission endpoint.
 	 *
 	 * @var string
 	 */
-	private $plugin_title;
+	private string $endpoint;
 
 	/**
-	 * Plugin version to record with the survey submission.
-	 *
-	 * @var string
-	 */
-	private $plugin_version;
-
-	/**
-	 * Callback used to resolve the plan name (free/premium/etc.) or string with plan name.
-	 *
-	 * @var callable|string
-	 */
-	private $plan_or_resolver;
-
-	/**
-	 * Capability required to view the prompt.
-	 *
-	 * @var string
-	 */
-	private $capability;
-
-	/**
-	 * Survey endpoint URL.
-	 *
-	 * @var string
-	 */
-	private $endpoint;
-
-	/**
-	 * Delay (in seconds) before scheduling the first survey prompt.
+	 * Delay before the first prompt and reminders.
 	 *
 	 * @var int
 	 */
-	private $delay;
+	private int $delay;
 
 	/**
-     * SurveyPrompter constructor.
-     *
-	 * @param string          $prefix        Option and field prefix.
-	 * @param string          $plugin_title  Plugin title.
-	 * @param string          $plugin_version Plugin version.
-	 * @param callable|string $plan_resolver Callable returning the current plan name or string with plan name.
-	 * @param string          $capability    Capability required to view the survey.
-	 * @param string          $endpoint      Endpoint to post survey submissions to.
-	 * @param int             $delay         Delay in seconds before showing the survey.
+	 * Whether hooks have already been registered.
+	 *
+	 * @var bool
 	 */
-	public function __construct(
-		$prefix,
-		$plugin_title,
-		$plugin_version,
-		$plan_resolver,
-		$capability = 'gform_full_access',
-		$endpoint = 'https://brightleafdigital.io/wp-json/gf/v2/forms/31/submissions',
-		$delay = 5 * DAY_IN_SECONDS
-	) {
-		$this->prefix           = $prefix;
-		$this->plugin_title     = $plugin_title;
-		$this->plugin_version   = $plugin_version;
-		$this->plan_or_resolver = $plan_resolver;
-		$this->capability       = $capability;
-		$default_endpoint       = 'https://brightleafdigital.io/wp-json/gf/v2/forms/31/submissions';
-		$this->endpoint         = $endpoint;
-		if ( $endpoint === $default_endpoint ) {
-			$this->endpoint = SuiteCore::instance()->config()->get_survey_endpoint();
-		}
-		$this->delay = $delay;
+	private bool $did_init = false;
+
+	/**
+	 * SurveyPrompter constructor.
+	 *
+	 * @param SuiteCore $core       SuiteCore instance.
+	 * @param string    $capability Capability required to use the survey.
+	 * @param string    $endpoint   Survey submission endpoint.
+	 * @param int       $delay      Delay before showing the survey.
+	 */
+	public function __construct( SuiteCore $core, string $capability = 'gform_full_access', string $endpoint = '', int $delay = 5 * DAY_IN_SECONDS ) {
+		$this->core       = $core;
+		$this->capability = $capability;
+		$this->endpoint   = $endpoint ?: $core->config()->get_survey_endpoint();
+		$this->delay      = $delay;
 	}
 
 	/**
-	 * Registers hooks to process and display the survey.
+	 * Registers the shared survey hooks and dashboard page.
 	 *
 	 * @return void
 	 */
 	public function init() {
+		if ( $this->did_init ) {
+			return;
+		}
+
+		$this->did_init = true;
 		$this->migrate_legacy_state();
-		$this->handle_submission();
 		$this->advance_state();
-		$this->maybe_render_notice();
-	}
 
-	/**
-	 * Renders the survey notice if the current user is allowed.
-	 *
-	 * @return void
-	 */
-	public function maybe_render_notice() {
-		if ( ! current_user_can( $this->capability ) ) {
-			return;
-		}
+		add_action( 'admin_notices', [ $this, 'maybe_render_notice' ] );
+		add_action( 'wp_ajax_gops_survey_action', [ $this, 'ajax_handle_action' ] );
 
-		$status = $this->get_status();
-		if ( self::STATE_READY !== $status['state'] ) {
-			return;
-		}
-
-		$star_class       = "{$this->prefix}star";
-		$rating_input_id  = "{$this->prefix}rating_input";
-		$rating_field     = "{$this->prefix}rating";
-		$like_field       = "{$this->prefix}like";
-		$dislike_field    = "{$this->prefix}dislike";
-		$recommend_field  = "{$this->prefix}recommend";
-		$find_field       = "{$this->prefix}find";
-		$nonce_field_name = "{$this->prefix}survey_nonce";
-		$submit_field     = "{$this->prefix}survey_submit";
-		$nonce_action     = "{$this->prefix}do_survey";
-
-        $current_page   = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $is_gops_page   = ( 'gravity_ops' === $current_page || SuiteCore::instance()->shell()->has_page( $current_page ) );
-        $notice_classes = 'notice notice-info is-dismissible';
-        if ( $is_gops_page ) {
-            $notice_classes .= ' inline';
-        }
-		$affiliate_url = SuiteCore::instance()->config()->get_affiliate_url();
-		add_action(
-			'admin_notices',
-			function () use ( $star_class, $rating_input_id, $rating_field, $like_field, $dislike_field, $recommend_field, $find_field, $nonce_field_name, $submit_field, $nonce_action, $notice_classes, $affiliate_url ) {
-				?>
-				<div class="<?= esc_attr( $notice_classes ); ?>">
-					<h3>We value your feedback!</h3>
-                    <h4>Thank you for using <?= esc_html( $this->plugin_title ); ?>!</h4>
-					<p>If you can spare one minute, we would love to hear your thoughts on how we can improve it.</p>
-					<form method="post" action="">
-						<?php wp_nonce_field( $nonce_action, $nonce_field_name ); ?>
-
-						<ol>
-							<li>
-								<p>How do you like the plugin?</p>
-								<div class="iawgf-rating-container">
-									<style>
-										.<?php echo esc_attr( $star_class ); ?> {
-											font-size: 25px;
-											color: #ccc;
-											cursor: pointer;
-											line-height: 1;
-											margin-right: 2px;
-										}
-										.<?php echo esc_attr( $star_class ); ?>.filled {
-											color: #ffb900;
-										}
-									</style>
-									<?php for ( $i = 1; $i <= 5; $i++ ) : ?>
-										<span class="<?php echo esc_attr( $star_class ); ?>" data-value="<?php echo esc_attr( $i ); ?>">☆</span>
-									<?php endfor; ?>
-									<input type="hidden" name="<?php echo esc_attr( $rating_field ); ?>" id="<?php echo esc_attr( $rating_input_id ); ?>">
-									<script>
-										(function() {
-											const stars = document.querySelectorAll('.<?php echo esc_js( $star_class ); ?>');
-											const input = document.getElementById('<?php echo esc_js( $rating_input_id ); ?>');
-											let rating = 0;
-
-											stars.forEach(function(star) {
-												star.addEventListener('mouseover', function() {
-													highlight(this.getAttribute('data-value'));
-												});
-												star.addEventListener('mouseout', function() {
-													highlight(rating);
-												});
-												star.addEventListener('click', function() {
-													rating = this.getAttribute('data-value');
-													input.value = rating;
-													highlight(rating);
-												});
-											});
-
-											function highlight(value) {
-												stars.forEach(function(s) {
-													if (s.getAttribute('data-value') <= value) {
-														s.textContent = '★';
-														s.classList.add('filled');
-													} else {
-														s.textContent = '☆';
-														s.classList.remove('filled');
-													}
-												});
-											}
-										})();
-									</script>
-								</div>
-							</li>
-							<li>
-								<label>
-									What do you like most about the plugin?<br>
-									<textarea name="<?php echo esc_attr( $like_field ); ?>"></textarea>
-								</label>
-							</li>
-							<li>
-								<label>
-									What do you like least about the plugin?<br>
-									Have you experienced any issues, bugs, or friction while using the plugin?<br>
-									<textarea name="<?php echo esc_attr( $dislike_field ); ?>"></textarea>
-								</label>
-							</li>
-							<li>
-								<label>
-									How likely are you to recommend the plugin to a friend or colleague?<br>
-									<input type="radio" name="<?php echo esc_attr( $recommend_field ); ?>" value="1"> Probably not <br>
-									<input type="radio" name="<?php echo esc_attr( $recommend_field ); ?>" value="2"> If it comes up <br>
-									<input type="radio" name="<?php echo esc_attr( $recommend_field ); ?>" value="3"> Very likely <small>(Did you know we have an <a href="<?php echo esc_url( $affiliate_url ); ?>" target="_blank" rel="noreferrer">affiliate program?</a>)</small><br>
-								</label>
-							</li>
-							<li>
-								<label>
-									How did you find out about this plugin?<br>
-									<input type="text" name="<?php echo esc_attr( $find_field ); ?>">
-								</label>
-							</li>
-						</ol>
-
-						<button class="button button-primary" type="submit" name="<?php echo esc_attr( $submit_field ); ?>" value="done">Submit</button>
-						<button class="button button-secondary" type="submit" name="<?php echo esc_attr( $submit_field ); ?>" value="remind">Remind Me Later</button>
-						<button class="button button-secondary" type="submit" name="<?php echo esc_attr( $submit_field ); ?>" value="skip">Not Interested</button>
-					</form>
-
-				</div>
-				<?php
-			}
+		$this->core->shell()->register_plugin_page(
+			'gravity_ops_survey',
+			[
+				'title'       => 'GravityOps Survey',
+				'subtitle'    => 'Help us improve the GravityOps suite.',
+				'capability'  => $this->capability,
+				'hide_header' => false,
+				'render'      => [ $this, 'render_page' ],
+			]
 		);
 	}
 
 	/**
-	 * Handles survey submissions.
+	 * Renders the compact suite-wide survey notice.
 	 *
 	 * @return void
 	 */
-	private function handle_submission() {
-		$action = isset( $_POST[ "{$this->prefix}survey_submit" ] ) ? sanitize_text_field( wp_unslash( $_POST[ "{$this->prefix}survey_submit" ] ) ) : '';
-		if ( ! in_array( $action, [ 'done', 'remind', 'skip' ], true ) ) {
-			return;
-		}
-
-		if ( ! current_user_can( $this->capability ) ) {
-			return;
-		}
-
-		$nonce = isset( $_POST[ "{$this->prefix}survey_nonce" ] ) ? sanitize_text_field( wp_unslash( $_POST[ "{$this->prefix}survey_nonce" ] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, "{$this->prefix}do_survey" ) ) {
+	public function maybe_render_notice() {
+		if ( ! current_user_can( $this->capability ) || empty( $this->core->survey_products() ) ) {
 			return;
 		}
 
@@ -278,125 +138,316 @@ class SurveyPrompter {
 			return;
 		}
 
+		$current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'gravity_ops_survey' === $current_page ) {
+			return;
+		}
+
+		$notice_classes = 'notice notice-info is-dismissible gops-feedback-notice gops-survey-notice';
+		if ( 'gravity_ops' === $current_page || $this->core->shell()->has_page( $current_page ) ) {
+			$notice_classes .= ' inline';
+		}
+
+		?>
+		<div class="<?= esc_attr( $notice_classes ); ?>"
+			data-gops-feedback-action="gops_survey_action"
+			data-gops-feedback-nonce="<?= esc_attr( wp_create_nonce( 'gops_survey' ) ); ?>"
+			data-gops-feedback-value="skip">
+			<p>
+				<strong>Would you take a one-minute survey to help improve GravityOps?</strong>
+				<a class="button button-primary" href="<?= esc_url( admin_url( 'admin.php?page=gravity_ops_survey' ) ); ?>">Take the survey</a>
+				<button class="button gops-survey-action" type="button" data-gops-survey-action="remind">Remind me in 5 days</button>
+				<button class="button gops-survey-action" type="button" data-gops-survey-action="skip">No thanks</button>
+			</p>
+		</div>
+		<?php
+		$this->render_feedback_script();
+	}
+
+	/**
+	 * Renders the dedicated GravityOps survey page.
+	 *
+	 * @return void
+	 */
+	public function render_page() {
+		$status = $this->get_status();
+		if ( self::STATE_COMPLETED === $status['state'] ) {
+			echo '<div class="gops-card"><h2>Thank you for your feedback!</h2><p>Your response has been submitted.</p></div>';
+			return;
+		}
+
+		if ( self::STATE_SKIPPED === $status['state'] ) {
+			echo '<div class="gops-card"><h2>Survey declined</h2><p>You will not be asked again.</p></div>';
+			return;
+		}
+
+		if ( self::STATE_READY !== $status['state'] ) {
+			echo '<div class="gops-card"><h2>Survey unavailable</h2><p>The GravityOps survey is not currently available.</p></div>';
+			return;
+		}
+
+		?>
+		<div class="gops-card gops-survey-page" data-gops-survey-result>
+			<h2>Tell us about your experience with GravityOps</h2>
+			<p>This short survey covers all GravityOps tools active on this site.</p>
+			<form data-gops-survey-form>
+				<fieldset>
+					<legend>How do you like the GravityOps tools you use?</legend>
+					<?php for ( $rating = 1; $rating <= 5; $rating++ ) : ?>
+						<label><input type="radio" name="rating" value="<?= esc_attr( $rating ); ?>"> <?= esc_html( str_repeat( '★', $rating ) ); ?></label>
+					<?php endfor; ?>
+				</fieldset>
+				<p><label>What do you like most about GravityOps?<br><textarea class="large-text" rows="4" name="like"></textarea></label></p>
+				<p><label>What do you like least, or where have you experienced issues, bugs, or friction?<br><textarea class="large-text" rows="4" name="dislike"></textarea></label></p>
+				<fieldset>
+					<legend>How likely are you to recommend GravityOps to a friend or colleague?</legend>
+					<label><input type="radio" name="recommend" value="1"> Probably not</label><br>
+					<label><input type="radio" name="recommend" value="2"> If it comes up</label><br>
+					<label><input type="radio" name="recommend" value="3"> Very likely</label>
+				</fieldset>
+				<p><label>How did you first hear about GravityOps?<br><input class="regular-text" type="text" name="find"></label></p>
+				<input type="hidden" name="nonce" value="<?= esc_attr( wp_create_nonce( 'gops_survey' ) ); ?>">
+				<p>
+					<button class="button button-primary" type="submit">Submit survey</button>
+					<button class="button gops-survey-action" type="button" data-gops-survey-action="skip">No thanks</button>
+				</p>
+			</form>
+		</div>
+		<?php
+		$this->render_feedback_script();
+	}
+
+	/**
+	 * Handles survey actions without a full page reload.
+	 *
+	 * @return void
+	 */
+	public function ajax_handle_action() {
+		if ( ! current_user_can( $this->capability ) ) {
+			wp_send_json_error( [ 'message' => 'You do not have permission to update this survey.' ], 403 );
+		}
+
+		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'gops_survey' ) ) {
+			wp_send_json_error( [ 'message' => 'Security check failed. Refresh and try again.' ], 403 );
+		}
+
+		$action = isset( $_POST['survey_action'] ) ? sanitize_key( wp_unslash( $_POST['survey_action'] ) ) : '';
+		if ( ! in_array( $action, [ 'done', 'remind', 'skip' ], true ) ) {
+			wp_send_json_error( [ 'message' => 'Unknown survey action.' ], 400 );
+		}
+
+		if ( self::STATE_READY !== $this->get_status()['state'] ) {
+			wp_send_json_error( [ 'message' => 'This survey is no longer available.' ], 409 );
+		}
+
 		if ( 'skip' === $action ) {
 			$this->update_status( self::STATE_SKIPPED );
-			return;
+			wp_send_json_success( [ 'message' => 'You will not be asked again.' ] );
 		}
 
 		if ( 'remind' === $action ) {
 			$this->update_status( self::STATE_REMIND_LATER, time() + $this->delay );
-			return;
+			wp_send_json_success( [ 'message' => 'We will remind you in five days.' ] );
 		}
 
-		$rating    = $this->map_rating( absint( $_POST[ "{$this->prefix}rating" ] ?? 0 ) );
-		$recommend = $this->map_recommendation( absint( $_POST[ "{$this->prefix}recommend" ] ?? 0 ) );
-		$like      = sanitize_text_field( wp_unslash( $_POST[ "{$this->prefix}like" ] ?? '' ) );
-		$dislike   = sanitize_text_field( wp_unslash( $_POST[ "{$this->prefix}dislike" ] ?? '' ) );
-		$find      = sanitize_text_field( wp_unslash( $_POST[ "{$this->prefix}find" ] ?? '' ) );
-
-		$plan_name = $this->resolve_plan_name();
-
-		$data = [
-			'input_1'  => get_site_url(),
-			'input_3'  => $this->plugin_title,
-			'input_4'  => $plan_name,
-			'input_5'  => $this->plugin_version,
-			'input_14' => $rating,
-			'input_7'  => $like,
-			'input_8'  => $dislike,
-			'input_13' => $recommend,
-			'input_12' => $find,
+		$survey_data = [
+			'rating'    => absint( $_POST['rating'] ?? 0 ),
+			'like'      => sanitize_textarea_field( wp_unslash( $_POST['like'] ?? '' ) ),
+			'dislike'   => sanitize_textarea_field( wp_unslash( $_POST['dislike'] ?? '' ) ),
+			'recommend' => absint( $_POST['recommend'] ?? 0 ),
+			'find'      => sanitize_text_field( wp_unslash( $_POST['find'] ?? '' ) ),
 		];
 
 		$response = wp_remote_post(
 			$this->endpoint,
 			[
 				'method' => 'POST',
-				'body'   => $data,
+				'body'   => $this->build_submission_data( $survey_data ),
 			]
 		);
 
-		if ( is_wp_error( $response ) ) {
-			$this->handle_error();
-			return;
+		if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) < 200 || wp_remote_retrieve_response_code( $response ) >= 300 ) {
+			wp_send_json_error( [ 'message' => 'There was an error submitting your feedback. Please try again later.' ], 502 );
 		}
 
-		$code = wp_remote_retrieve_response_code( $response );
-		if ( $code < 200 || $code >= 300 ) {
-			$this->handle_error();
-			return;
-		}
-
-		$body = wp_remote_retrieve_body( $response );
-		$json = json_decode( $body, true );
-
-		if ( ! is_array( $json ) || ( isset( $json['is_valid'] ) && ! $json['is_valid'] ) ) {
-			$this->handle_error();
-			return;
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $body ) || ( isset( $body['is_valid'] ) && ! $body['is_valid'] ) ) {
+			wp_send_json_error( [ 'message' => 'There was an error submitting your feedback. Please check the form and try again.' ], 422 );
 		}
 
 		$this->update_status( self::STATE_COMPLETED );
-
-		add_action(
-			'admin_notices',
-			function () {
-				?>
-			<div class="notice notice-success is-dismissible">
-				<h3>Thank you so much for your feedback!</h3>
-			</div>
-				<?php
-			}
-		);
+		wp_send_json_success( [ 'message' => 'Thank you so much for your feedback!' ] );
 	}
 
 	/**
-	 * Displays an error notice while leaving the survey ready for another attempt.
+	 * Builds the Gravity Forms submission payload.
+	 *
+	 * @param array $survey_data Sanitized survey answers.
+	 *
+	 * @return array<string,string>
+	 */
+	private function build_submission_data( array $survey_data ) {
+		$names    = [];
+		$plans    = [];
+		$versions = [];
+
+		foreach ( $this->core->survey_products() as $product ) {
+			$title      = (string) ( $product['title'] ?? '' );
+			$names[]    = $title;
+			$plans[]    = $title . ': ' . $this->resolve_plan_name( $product['plan_resolver'] ?? 'unknown' );
+			$versions[] = $title . ': ' . (string) ( $product['version'] ?? 'unknown' );
+		}
+
+		return [
+			'input_1'  => get_site_url(),
+			'input_3'  => implode( ', ', $names ),
+			'input_4'  => implode( '; ', $plans ),
+			'input_5'  => implode( '; ', $versions ),
+			'input_14' => $this->map_rating( $survey_data['rating'] ),
+			'input_7'  => $survey_data['like'],
+			'input_8'  => $survey_data['dislike'],
+			'input_13' => $this->map_recommendation( $survey_data['recommend'] ),
+			'input_12' => $survey_data['find'],
+		];
+	}
+
+	/**
+	 * Prints the small shared AJAX controller once per page.
 	 *
 	 * @return void
 	 */
-	private function handle_error() {
-		add_action(
-			'admin_notices',
-			function () {
-				?>
-			<div class="notice notice-error is-dismissible">
-				<h3>There was an error submitting your feedback. Please try again later.</h3>
-			</div>
-				<?php
+	public function render_feedback_script() {
+		?>
+		<script>
+		(function() {
+			if (window.gopsFeedbackActionsBound) {
+				return;
 			}
-		);
+			window.gopsFeedbackActionsBound = true;
+
+			function request(data) {
+				return fetch(window.ajaxurl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+					body: new URLSearchParams(data).toString()
+				}).then(function(response) {
+					return response.json().then(function(json) {
+						if (!response.ok || !json.success) {
+							throw new Error(json.data && json.data.message ? json.data.message : 'The request failed.');
+						}
+						return json.data || {};
+					});
+				});
+			}
+
+			function replaceCardMessage(message) {
+				var card = document.querySelector('[data-gops-survey-result]');
+				if (!card) {
+					return;
+				}
+				var heading = document.createElement('h2');
+				heading.textContent = message;
+				card.replaceChildren(heading);
+			}
+
+			document.addEventListener('click', function(event) {
+				var dismiss = event.target.closest('.gops-feedback-notice .notice-dismiss');
+				var actionButton = event.target.closest('.gops-survey-action');
+				if (!dismiss && !actionButton) {
+					return;
+				}
+
+				var notice = event.target.closest('.gops-feedback-notice');
+				var nonceInput = document.querySelector('[data-gops-survey-form] input[name="nonce"]');
+				var nonce = notice ? notice.dataset.gopsFeedbackNonce : (nonceInput ? nonceInput.value : '');
+				var action = notice ? notice.dataset.gopsFeedbackAction : 'gops_survey_action';
+				var value = actionButton ? actionButton.dataset.gopsSurveyAction : (notice ? notice.dataset.gopsFeedbackValue : 'skip');
+				var data = {action: action, nonce: nonce || ''};
+				if ('gops_survey_action' === action) {
+					data.survey_action = value;
+				} else if (notice) {
+					data.prefix = notice.dataset.gopsFeedbackPrefix || '';
+				}
+
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				request(data).then(function(result) {
+					if (notice) {
+						notice.remove();
+						return;
+					}
+					replaceCardMessage(result.message || 'Survey updated.');
+				}).catch(function(error) {
+					window.alert(error.message);
+				});
+			}, true);
+
+			document.addEventListener('submit', function(event) {
+				var form = event.target.closest('[data-gops-survey-form]');
+				if (!form) {
+					return;
+				}
+				event.preventDefault();
+				var data = Object.fromEntries(new FormData(form).entries());
+				data.action = 'gops_survey_action';
+				data.survey_action = 'done';
+				request(data).then(function(result) {
+					replaceCardMessage(result.message || 'Thank you for your feedback!');
+				}).catch(function(error) {
+					window.alert(error.message);
+				});
+			});
+		})();
+		</script>
+		<?php
 	}
 
 	/**
-	 * Converts the legacy boolean state and removes its scheduled callback.
+	 * Migrates terminal legacy state and removes every plugin-owned survey option and cron hook.
 	 *
 	 * @return void
 	 */
 	private function migrate_legacy_state() {
-		$status = get_option( "{$this->prefix}survey_status", null );
-		$hook   = "{$this->prefix}survey";
-
-		if ( is_array( $status ) && isset( $status['state'] ) ) {
-			if ( wp_next_scheduled( $hook ) ) {
-				wp_clear_scheduled_hook( $hook );
-			}
+		$status = get_option( self::OPTION_NAME, null );
+		if ( is_array( $status ) && ! empty( $status['legacy_cleaned'] ) ) {
 			return;
 		}
 
-		if ( $status ) {
-			$due_at = wp_next_scheduled( $hook );
-			if ( $due_at && $due_at > time() ) {
-				$this->update_status( self::STATE_SCHEDULED, $due_at );
-			} else {
-				$this->update_status( self::STATE_READY );
+		$completed = false;
+		$skipped   = false;
+		foreach ( self::LEGACY_PREFIXES as $prefix ) {
+			$legacy = get_option( $prefix . 'survey_status', null );
+			if ( is_array( $legacy ) ) {
+				$completed = $completed || self::STATE_COMPLETED === ( $legacy['state'] ?? '' );
+				$skipped   = $skipped || self::STATE_SKIPPED === ( $legacy['state'] ?? '' );
 			}
-		} else {
-			$this->update_status( self::STATE_SCHEDULED, time() + $this->delay );
+			delete_option( $prefix . 'survey_status' );
+			wp_clear_scheduled_hook( $prefix . 'survey' );
 		}
 
-		if ( wp_next_scheduled( $hook ) ) {
-			wp_clear_scheduled_hook( $hook );
+		if ( ! is_array( $status ) ) {
+			if ( $completed ) {
+				$status = [
+					'state'  => self::STATE_COMPLETED,
+					'due_at' => 0,
+				];
+			} elseif ( $skipped ) {
+				$status = [
+					'state'  => self::STATE_SKIPPED,
+					'due_at' => 0,
+				];
+			} else {
+				$status = [
+					'state'  => self::STATE_SCHEDULED,
+					'due_at' => time() + $this->delay,
+				];
+			}
 		}
+
+		$status['legacy_cleaned'] = true;
+		update_option( self::OPTION_NAME, $status );
 	}
 
 	/**
@@ -406,10 +457,7 @@ class SurveyPrompter {
 	 */
 	private function advance_state() {
 		$status = $this->get_status();
-		if (
-			in_array( $status['state'], [ self::STATE_SCHEDULED, self::STATE_REMIND_LATER ], true )
-			&& $status['due_at'] <= time()
-		) {
+		if ( in_array( $status['state'], [ self::STATE_SCHEDULED, self::STATE_REMIND_LATER ], true ) && $status['due_at'] <= time() ) {
 			$this->update_status( self::STATE_READY );
 		}
 	}
@@ -420,7 +468,7 @@ class SurveyPrompter {
 	 * @return array{state:string,due_at:int}
 	 */
 	private function get_status() {
-		$status = get_option( "{$this->prefix}survey_status", [] );
+		$status = get_option( self::OPTION_NAME, [] );
 
 		return [
 			'state'  => isset( $status['state'] ) && is_string( $status['state'] ) ? $status['state'] : self::STATE_SCHEDULED,
@@ -438,82 +486,72 @@ class SurveyPrompter {
 	 */
 	private function update_status( $state, $due_at = 0 ) {
 		update_option(
-			"{$this->prefix}survey_status",
+			self::OPTION_NAME,
 			[
-				'state'  => $state,
-				'due_at' => absint( $due_at ),
+				'state'          => $state,
+				'due_at'         => absint( $due_at ),
+				'legacy_cleaned' => true,
 			]
 		);
 	}
 
 	/**
-	 * Resolves the plan name using the provided callback.
+	 * Resolves a product plan name.
+	 *
+	 * @param mixed $resolver Plan resolver or plan value.
 	 *
 	 * @return string
 	 */
-	private function resolve_plan_name() {
+	private function resolve_plan_name( $resolver ) {
+		if ( is_string( $resolver ) ) {
+			return $resolver;
+		}
+		if ( is_object( $resolver ) && isset( $resolver->name ) ) {
+			return (string) $resolver->name;
+		}
 
-        if ( is_string( $this->plan_or_resolver ) ) {
-            return $this->plan_or_resolver;
-        }
+		if ( is_callable( $resolver ) ) {
+			try {
+				$plan = call_user_func( $resolver );
+				if ( is_object( $plan ) && isset( $plan->name ) ) {
+					return (string) $plan->name;
+				}
+				if ( is_string( $plan ) ) {
+					return $plan;
+				}
+			} catch ( Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+				// Use the fallback below if a licensing integration is unavailable.
+			}
+		}
 
-        if ( is_callable( $this->plan_or_resolver ) ) {
-            try {
-                $plan = call_user_func( $this->plan_or_resolver );
-                if ( is_object( $plan ) && isset( $plan->name ) ) {
-                    return (string) $plan->name;
-                }
-                if ( is_string( $plan ) ) {
-                    return $plan;
-                }
-            } catch ( Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-                // Fallback below.
-            }
-        }
 		return 'unknown';
 	}
 
 	/**
-	 * Maps the numeric rating to the star string.
+	 * Maps a numeric rating to the form's star value.
 	 *
-	 * @param int $rating Rating value 1-5.
+	 * @param int $rating Rating value.
 	 *
 	 * @return string
 	 */
 	private function map_rating( $rating ) {
-		switch ( $rating ) {
-			case 1:
-				return '⭐';
-			case 2:
-				return '⭐⭐';
-			case 3:
-				return '⭐⭐⭐';
-			case 4:
-				return '⭐⭐⭐⭐';
-			case 5:
-				return '⭐⭐⭐⭐⭐';
-			default:
-				return '';
-		}
+		return $rating >= 1 && $rating <= 5 ? str_repeat( '⭐', $rating ) : '';
 	}
 
 	/**
-	 * Maps the likelihood radio value to text.
+	 * Maps a recommendation choice to the form's stored value.
 	 *
-	 * @param int $recommend Numeric value.
+	 * @param int $recommend Recommendation value.
 	 *
 	 * @return string
 	 */
 	private function map_recommendation( $recommend ) {
-		switch ( $recommend ) {
-			case 1:
-				return 'Probably not';
-			case 2:
-				return 'If it comes up';
-			case 3:
-				return 'Very likely';
-			default:
-				return '';
-		}
+		$choices = [
+			1 => 'Probably not',
+			2 => 'If it comes up',
+			3 => 'Very likely',
+		];
+
+		return $choices[ $recommend ] ?? '';
 	}
 }

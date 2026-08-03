@@ -77,6 +77,26 @@ class ReviewPrompter {
 	}
 
 	/**
+	 * Persists dismissal from an admin notice without reloading the page.
+	 *
+	 * @return void
+	 */
+	public static function ajax_dismiss() {
+		if ( ! current_user_can( 'gform_full_access' ) ) {
+			wp_send_json_error( [ 'message' => 'You do not have permission to dismiss this prompt.' ], 403 );
+		}
+
+		$prefix = isset( $_POST['prefix'] ) ? sanitize_key( wp_unslash( $_POST['prefix'] ) ) : '';
+		$nonce  = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+		if ( '' === $prefix || ! wp_verify_nonce( $nonce, 'gops_dismiss_review_' . $prefix ) ) {
+			wp_send_json_error( [ 'message' => 'Security check failed. Refresh and try again.' ], 403 );
+		}
+
+		update_option( $prefix . 'rating_asked', true );
+		wp_send_json_success( [ 'message' => 'You will not be asked again.' ] );
+	}
+
+	/**
 	 * Checks conditions and adds the admin notice if met.
 	 *
 	 * @param int $current_count The current usage count (e.g., tasks created).
@@ -175,7 +195,10 @@ class ReviewPrompter {
             'admin_notices',
             function () use ( $nonce, $action_field, $nonce_field, $plugin_title, $url, $notice_classes ) {
 				?>
-            <div class="<?= esc_attr( $notice_classes ); ?>">
+            <div class="<?= esc_attr( $notice_classes . ' gops-feedback-notice gops-review-notice' ); ?>"
+				data-gops-feedback-action="gops_dismiss_review"
+				data-gops-feedback-prefix="<?= esc_attr( $this->prefix ); ?>"
+				data-gops-feedback-nonce="<?= esc_attr( wp_create_nonce( 'gops_dismiss_review_' . $this->prefix ) ); ?>">
                 <h3>Thank you for using <?php echo esc_html( $plugin_title ); ?>! I noticed you've used it a lot!</h3>
                 <h4>
                     If you like the plugin and find it helpful, can you do us a big favor and <a
@@ -188,8 +211,9 @@ class ReviewPrompter {
                     <button class="button" type="submit" name="<?php echo esc_attr( $action_field ); ?>" value="remind">Remind me later</button>
                     <button class="button" type="submit" name="<?php echo esc_attr( $action_field ); ?>" value="done">Done!</button>
                     <button class="button" type="submit" name="<?php echo esc_attr( $action_field ); ?>" value="done">Not Interested</button>
-                </form>
-            </div>
+				</form>
+			</div>
+				<?php SuiteCore::instance()->survey_prompter()->render_feedback_script(); ?>
 				<?php
 			}
             );

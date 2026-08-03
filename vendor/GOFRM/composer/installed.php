@@ -2,9 +2,9 @@
   'root' => 
   array (
     'name' => 'gravityops/forum',
-    'pretty_version' => 'v1.1.0',
-    'version' => '1.1.0.0',
-    'reference' => '18b85b7462cc59073d563735a276747a00560d82',
+    'pretty_version' => 'v1.1.1',
+    'version' => '1.1.1.0',
+    'reference' => '41372526592a8c113185c7cad8b4e014e2058bfa',
     'type' => 'library',
     'install_path' => __DIR__ . '/../',
     'aliases' => 
@@ -28,9 +28,9 @@
     ),
     'gravityops/core' => 
     array (
-      'pretty_version' => '2.0.4',
-      'version' => '2.0.4.0',
-      'reference' => '840982194500876bff9a1292609ee93dc18eb1ae',
+      'pretty_version' => '2.0.5',
+      'version' => '2.0.5.0',
+      'reference' => 'd3b2d6192bbb96ed07c7197576ffcfc6bce402ed',
       'type' => 'library',
       'install_path' => __DIR__ . '/../gravityops/core',
       'aliases' => 

@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
  */
 class SuiteCore
 {
-    public const VERSION = '2.0.4';
+    public const VERSION = '2.0.5';
     private const STATE_KEY = 'gravityops_suite_core_state';
     /**
      * Local singleton instance (per loaded copy).
@@ -59,6 +59,12 @@ class SuiteCore
      * @var \TrustedLogin|null
      */
     private ?TrustedLogin $trusted_login = null;
+    /**
+     * Shared suite survey helper.
+     *
+     * @var SurveyPrompter|null
+     */
+    private ?SurveyPrompter $survey_prompter = null;
     /**
      * Flag indicating whether the boot hook has been registered.
      *
@@ -207,21 +213,52 @@ class SuiteCore
         return new ReviewPrompter($prefix, $plugin_title, $review_url_or_params, $capability);
     }
     /**
-     * Create a survey prompter for the given plugin details.
+     * Return the shared suite survey prompter.
      *
-     * @param string $prefix         Plugin prefix used for option keys.
-     * @param string $plugin_title   Human-readable plugin title.
-     * @param string $plugin_version Current plugin version.
-     * @param mixed  $plan_resolver  Callback or resolver used to determine plan data.
-     * @param string $capability     Capability required to see the prompt.
-     * @param string $endpoint       Survey submission endpoint.
-     * @param int    $delay          Delay in seconds before showing the prompt.
+     * Legacy plugin releases may still pass their former per-plugin survey
+     * arguments. Register that metadata so staggered suite updates remain safe.
+     *
+     * @param mixed ...$legacy_args Legacy prefix, title, version, and plan resolver.
      *
      * @return SurveyPrompter The configured survey prompter.
      */
-    public function survey_prompter(string $prefix, string $plugin_title, string $plugin_version, $plan_resolver, string $capability = 'gform_full_access', string $endpoint = 'https://brightleafdigital.io/wp-json/gf/v2/forms/31/submissions', int $delay = 5 * DAY_IN_SECONDS)
+    public function survey_prompter(...$legacy_args)
     {
-        return new SurveyPrompter($prefix, $plugin_title, $plugin_version, $plan_resolver, $capability, $endpoint, $delay);
+        if (count($legacy_args) >= 4) {
+            $this->register_survey_product((string) $legacy_args[0], (string) $legacy_args[1], (string) $legacy_args[2], $legacy_args[3]);
+        }
+        if (null === $this->survey_prompter) {
+            $this->survey_prompter = new SurveyPrompter($this);
+        }
+        return $this->survey_prompter;
+    }
+    /**
+     * Register a product for inclusion in the suite-wide survey metadata.
+     *
+     * @param string $prefix         Stable plugin prefix.
+     * @param string $plugin_title   Human-readable plugin title.
+     * @param string $plugin_version Current plugin version.
+     * @param mixed  $plan_resolver  Plan resolver or plan value.
+     *
+     * @return void
+     */
+    public function register_survey_product(string $prefix, string $plugin_title, string $plugin_version, $plan_resolver)
+    {
+        $state =& self::state();
+        if (empty($state['survey_products']) || !is_array($state['survey_products'])) {
+            $state['survey_products'] = [];
+        }
+        $state['survey_products'][$prefix] = ['title' => $plugin_title, 'version' => $plugin_version, 'plan_resolver' => $plan_resolver];
+    }
+    /**
+     * Return products registered for the suite-wide survey.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    public function survey_products()
+    {
+        $state =& self::state();
+        return isset($state['survey_products']) && is_array($state['survey_products']) ? $state['survey_products'] : [];
     }
     /**
      * Get the base URL used for SuiteCore assets.
@@ -262,6 +299,10 @@ class SuiteCore
             return;
         }
         $this->shell->boot();
+        if (is_admin()) {
+            $this->survey_prompter()->init();
+            add_action('wp_ajax_gops_dismiss_review', [ReviewPrompter::class, 'ajax_dismiss']);
+        }
         $this->did_boot = true;
     }
     /**
@@ -354,7 +395,7 @@ class SuiteCore
     private static function &state()
     {
         if (empty($GLOBALS[self::STATE_KEY]) || !is_array($GLOBALS[self::STATE_KEY])) {
-            $GLOBALS[self::STATE_KEY] = ['provider' => null, 'provider_version' => '', 'provider_assets_base_url' => '', 'config' => []];
+            $GLOBALS[self::STATE_KEY] = ['provider' => null, 'provider_version' => '', 'provider_assets_base_url' => '', 'config' => [], 'survey_products' => []];
         }
         return $GLOBALS[self::STATE_KEY];
     }

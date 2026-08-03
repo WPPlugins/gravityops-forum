@@ -991,13 +991,12 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $review = SuiteCore::instance()->review_prompter( $this->prefix, $this->_title, $param );
         $review->init();
         $review->maybe_show_review_request( $this->get_usage_count(), 10 );
-        $survey = SuiteCore::instance()->survey_prompter(
+        SuiteCore::instance()->register_survey_product(
             $this->prefix,
             $this->_title,
             $this->_version,
             [$this, 'get_plan_name']
         );
-        $survey->init();
     }
 
     /**
@@ -3557,9 +3556,6 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         delete_option( "{$this->prefix}rewrites_enabled" );
         delete_option( "{$this->prefix}flush_rewrite" );
         delete_option( "{$this->prefix}rating_asked" );
-        delete_option( "{$this->prefix}survey_status" );
-        // Unschedule background tasks.
-        wp_clear_scheduled_hook( "{$this->prefix}survey" );
         // Best-effort cleanup of forum entry meta keys.
         $meta_table = $wpdb->prefix . 'gf_entry_meta';
         $keys = [
