@@ -275,7 +275,7 @@ class SuiteCatalog {
 				'type'            => 'plugin',
 				'name'            => 'GravityOps AI Feed',
 				'description'     => 'Run AI text and image generation from Gravity Forms feeds.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-ai-feed-for-gravity-forms/', // TODO
+				'marketing_url'   => 'https://brightleafdigital.io/gravityops-ai-feed/',
 				'docs_url'        => $this->docs_url,
 				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-ai-feed-for-gravity-forms-changelog/',
 				'is_free'         => false,

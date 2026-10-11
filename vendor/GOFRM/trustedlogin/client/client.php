@@ -13,7 +13,7 @@
  */
 spl_autoload_register(
 	function ( $class ) {
-		$prefix   = 'GOFRM\\TrustedLogin\\';
+		$prefix   = 'GOFRM\TrustedLogin\\';
 		$base_dir = __DIR__ . '/src/';
 		$len      = strlen( $prefix );
 		if ( strncmp( $prefix, $class, $len ) !== 0 ) {

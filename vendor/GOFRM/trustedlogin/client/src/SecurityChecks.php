@@ -2,7 +2,7 @@
 /**
  * Class SecurityChecks
  *
- * @package GravityView\TrustedLogin\Client
+ * @package GravityView\GOFRM\TrustedLogin\Client
  *
  * @copyright 2021 Katz Web Services, Inc.
  */
@@ -14,7 +14,7 @@ use WP_Error;
 /**
  * Class SecurityChecks
  *
- * @package GravityView\TrustedLogin\Client
+ * @package GravityView\GOFRM\TrustedLogin\Client
  */
 final class SecurityChecks {
 

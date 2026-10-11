@@ -1,10 +1,10 @@
 === GravityOps Forum - Lite ===
 Contributors: eitanatbrightleaf, freemius
-Tags: gravity forms, forum, community, discussions
+Tags: gravityforms, gravity-forms, forum, community, discussions
 Requires at least: 6.5
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -23,6 +23,13 @@ Paid features include:
 *   Forum Boards: Group forums into logical boards.
 
 == Changelog ==
+= 1.1.2 | Oct 11, 2026 =
+- Fixed the forum not registering with the GravityOps dashboard in distributed builds.
+- Forum form buttons now keep their branded styling on Gravity Forms 3.0.
+- Updated Freemius SDK to the latest version.
+- Tested with WordPress 7.1.
+- Updated the GravityOps shared library to 2.0.11, bringing a consistent Feeds screen across the suite, more reliable feed activation toggles and feed links, the Docs tab placed before Help, dashboard links that open in a new tab, and updated third-party components.
+
 = 1.1.1 | Aug 3, 2026 =
 - GravityOps now asks for one short suite-wide survey instead of one survey per plugin, using a compact invitation and a dedicated dashboard form.
 - Closing a survey or review prompt now saves "not interested" immediately without reloading the page.

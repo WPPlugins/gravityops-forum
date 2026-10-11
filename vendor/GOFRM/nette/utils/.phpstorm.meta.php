@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace GOFRM\PHPSTORM_META;
+namespace PHPSTORM_META;
 
 override(\GOFRM\Nette\Utils\Arrays::get(0), elementType(0));
 override(\GOFRM\Nette\Utils\Arrays::getRef(0), elementType(0));

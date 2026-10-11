@@ -80,28 +80,28 @@
         },
         {
             "name": "gravityops/core",
-            "version": "2.0.5",
-            "version_normalized": "2.0.5.0",
+            "version": "2.0.11",
+            "version_normalized": "2.0.11.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:BrightLeaf-Digital/gravityops.git",
-                "reference": "d3b2d6192bbb96ed07c7197576ffcfc6bce402ed"
+                "reference": "aff69f377cc7caf996fdc19ca6ddfe3bb7adc7cd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/BrightLeaf-Digital/gravityops/zipball/d3b2d6192bbb96ed07c7197576ffcfc6bce402ed",
-                "reference": "d3b2d6192bbb96ed07c7197576ffcfc6bce402ed",
+                "url": "https://api.github.com/repos/BrightLeaf-Digital/gravityops/zipball/aff69f377cc7caf996fdc19ca6ddfe3bb7adc7cd",
+                "reference": "aff69f377cc7caf996fdc19ca6ddfe3bb7adc7cd",
                 "shasum": ""
             },
             "require": {
-                "league/commonmark": "^2.8",
+                "league/commonmark": "^2.10.3",
                 "php": ">=7.4",
                 "trustedlogin/client": "^v1.10.1"
             },
             "require-dev": {
                 "phpunit/phpunit": "^9.6"
             },
-            "time": "2026-08-03T11:50:36+00:00",
+            "time": "2026-10-11T13:50:22+00:00",
             "type": "library",
             "installation-source": "source",
             "autoload": {
@@ -122,17 +122,17 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.8.3",
-            "version_normalized": "2.8.3.0",
+            "version": "2.10.3",
+            "version_normalized": "2.10.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "1902f60f984235023acbe03db6ad614a37b3c3e7"
+                "reference": "6efbd9c472b91db0a3350fcd601c8332c2382e1f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/1902f60f984235023acbe03db6ad614a37b3c3e7",
-                "reference": "1902f60f984235023acbe03db6ad614a37b3c3e7",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/6efbd9c472b91db0a3350fcd601c8332c2382e1f",
+                "reference": "6efbd9c472b91db0a3350fcd601c8332c2382e1f",
                 "shasum": ""
             },
             "require": {
@@ -166,11 +166,11 @@
             "suggest": {
                 "symfony/yaml": "v2.3+ required if using the Front Matter extension"
             },
-            "time": "2026-07-12T15:29:16+00:00",
+            "time": "2026-09-21T13:07:34+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "2.9-dev"
+                    "dev-main": "2.11-dev"
                 }
             },
             "installation-source": "dist",
@@ -317,17 +317,17 @@
         },
         {
             "name": "nette/schema",
-            "version": "v1.3.5",
-            "version_normalized": "1.3.5.0",
+            "version": "v1.3.6",
+            "version_normalized": "1.3.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nette/schema.git",
-                "reference": "f0ab1a3cda782dbc5da270d28545236aa80c4002"
+                "reference": "c54350438cd6914616f790a49cb424605f421562"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nette/schema/zipball/f0ab1a3cda782dbc5da270d28545236aa80c4002",
-                "reference": "f0ab1a3cda782dbc5da270d28545236aa80c4002",
+                "url": "https://api.github.com/repos/nette/schema/zipball/c54350438cd6914616f790a49cb424605f421562",
+                "reference": "c54350438cd6914616f790a49cb424605f421562",
                 "shasum": ""
             },
             "require": {
@@ -341,7 +341,7 @@
                 "phpstan/phpstan": "^2.1.39@stable",
                 "tracy/tracy": "^2.8"
             },
-            "time": "2026-02-23T03:47:12+00:00",
+            "time": "2026-08-16T21:58:41+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -381,7 +381,7 @@
             ],
             "support": {
                 "issues": "https://github.com/nette/schema/issues",
-                "source": "https://github.com/nette/schema/tree/v1.3.5"
+                "source": "https://github.com/nette/schema/tree/v1.3.6"
             },
             "install-path": "../nette/schema"
         },
@@ -608,23 +608,23 @@
         },
         {
             "name": "symfony/polyfill-php80",
-            "version": "v1.37.0",
-            "version_normalized": "1.37.0.0",
+            "version": "v1.43.0",
+            "version_normalized": "1.43.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/polyfill-php80.git",
-                "reference": "dfb55726c3a76ea3b6459fcfda1ec2d80a682411"
+                "reference": "9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/polyfill-php80/zipball/dfb55726c3a76ea3b6459fcfda1ec2d80a682411",
-                "reference": "dfb55726c3a76ea3b6459fcfda1ec2d80a682411",
+                "url": "https://api.github.com/repos/symfony/polyfill-php80/zipball/9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74",
+                "reference": "9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74",
                 "shasum": ""
             },
             "require": {
                 "php": ">=7.2"
             },
-            "time": "2026-04-10T16:19:22+00:00",
+            "time": "2026-09-25T15:50:05+00:00",
             "type": "library",
             "extra": {
                 "thanks": {
@@ -671,7 +671,7 @@
                 "shim"
             ],
             "support": {
-                "source": "https://github.com/symfony/polyfill-php80/tree/v1.37.0"
+                "source": "https://github.com/symfony/polyfill-php80/tree/v1.43.0"
             },
             "funding": [
                 {
@@ -695,17 +695,17 @@
         },
         {
             "name": "trustedlogin/client",
-            "version": "v1.10.1",
-            "version_normalized": "1.10.1.0",
+            "version": "v1.11.0",
+            "version_normalized": "1.11.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/trustedlogin/client.git",
-                "reference": "eb0a19213cafc0e28ae183b510369d3ae71a6b79"
+                "reference": "e5e4ba6eacc6f8809a00ab9735c086c21ce7996e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/trustedlogin/client/zipball/eb0a19213cafc0e28ae183b510369d3ae71a6b79",
-                "reference": "eb0a19213cafc0e28ae183b510369d3ae71a6b79",
+                "url": "https://api.github.com/repos/trustedlogin/client/zipball/e5e4ba6eacc6f8809a00ab9735c086c21ce7996e",
+                "reference": "e5e4ba6eacc6f8809a00ab9735c086c21ce7996e",
                 "shasum": ""
             },
             "require": {
@@ -727,7 +727,7 @@
             "suggest": {
                 "paragonie/sodium_compat": "Required on PHP < 7.2 to polyfill libsodium for the encrypted credential exchange."
             },
-            "time": "2026-05-13T03:36:55+00:00",
+            "time": "2026-09-24T20:09:16+00:00",
             "bin": [
                 "bin/build-sass"
             ],
@@ -758,7 +758,7 @@
             ],
             "support": {
                 "issues": "https://github.com/trustedlogin/client/issues",
-                "source": "https://github.com/trustedlogin/client/tree/v1.10.1"
+                "source": "https://github.com/trustedlogin/client/tree/v1.11.0"
             },
             "install-path": "../trustedlogin/client"
         }

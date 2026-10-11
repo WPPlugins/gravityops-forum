@@ -2,7 +2,7 @@
 /**
  * Class Utils
  *
- * @package GravityView\TrustedLogin\Client
+ * @package GravityView\GOFRM\TrustedLogin\Client
  *
  * @copyright 2024 Katz Web Services, Inc.
  */

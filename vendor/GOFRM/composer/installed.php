@@ -2,9 +2,9 @@
   'root' => 
   array (
     'name' => 'gravityops/forum',
-    'pretty_version' => 'v1.1.1',
-    'version' => '1.1.1.0',
-    'reference' => '41372526592a8c113185c7cad8b4e014e2058bfa',
+    'pretty_version' => 'v1.1.2',
+    'version' => '1.1.2.0',
+    'reference' => 'ab147a223ff66b17b6f26a6766a849153700f7fb',
     'type' => 'library',
     'install_path' => __DIR__ . '/../',
     'aliases' => 
@@ -28,9 +28,9 @@
     ),
     'gravityops/core' => 
     array (
-      'pretty_version' => '2.0.5',
-      'version' => '2.0.5.0',
-      'reference' => 'd3b2d6192bbb96ed07c7197576ffcfc6bce402ed',
+      'pretty_version' => '2.0.11',
+      'version' => '2.0.11.0',
+      'reference' => 'aff69f377cc7caf996fdc19ca6ddfe3bb7adc7cd',
       'type' => 'library',
       'install_path' => __DIR__ . '/../gravityops/core',
       'aliases' => 
@@ -40,9 +40,9 @@
     ),
     'league/commonmark' => 
     array (
-      'pretty_version' => '2.8.3',
-      'version' => '2.8.3.0',
-      'reference' => '1902f60f984235023acbe03db6ad614a37b3c3e7',
+      'pretty_version' => '2.10.3',
+      'version' => '2.10.3.0',
+      'reference' => '6efbd9c472b91db0a3350fcd601c8332c2382e1f',
       'type' => 'library',
       'install_path' => __DIR__ . '/../league/commonmark',
       'aliases' => 
@@ -64,9 +64,9 @@
     ),
     'nette/schema' => 
     array (
-      'pretty_version' => 'v1.3.5',
-      'version' => '1.3.5.0',
-      'reference' => 'f0ab1a3cda782dbc5da270d28545236aa80c4002',
+      'pretty_version' => 'v1.3.6',
+      'version' => '1.3.6.0',
+      'reference' => 'c54350438cd6914616f790a49cb424605f421562',
       'type' => 'library',
       'install_path' => __DIR__ . '/../nette/schema',
       'aliases' => 
@@ -112,9 +112,9 @@
     ),
     'symfony/polyfill-php80' => 
     array (
-      'pretty_version' => 'v1.37.0',
-      'version' => '1.37.0.0',
-      'reference' => 'dfb55726c3a76ea3b6459fcfda1ec2d80a682411',
+      'pretty_version' => 'v1.43.0',
+      'version' => '1.43.0.0',
+      'reference' => '9c6a5d6b01ca51d486c813e9a9c0ed55f208bb74',
       'type' => 'library',
       'install_path' => __DIR__ . '/../symfony/polyfill-php80',
       'aliases' => 
@@ -124,9 +124,9 @@
     ),
     'trustedlogin/client' => 
     array (
-      'pretty_version' => 'v1.10.1',
-      'version' => '1.10.1.0',
-      'reference' => 'eb0a19213cafc0e28ae183b510369d3ae71a6b79',
+      'pretty_version' => 'v1.11.0',
+      'version' => '1.11.0.0',
+      'reference' => 'e5e4ba6eacc6f8809a00ab9735c086c21ce7996e',
       'type' => 'library',
       'install_path' => __DIR__ . '/../trustedlogin/client',
       'aliases' => 

@@ -5,11 +5,27 @@
       "type": "vcs",
       "url": "git@github.com:BrightLeaf-Digital/gravityops.git",
       "no-api": true
+    },
+    "freemius-sdk-patched": {
+      "type": "package",
+      "package": {
+        "name": "freemius/wordpress-sdk",
+        "version": "2.13.5",
+        "dist": {
+          "type": "zip",
+          "url": ".freemius/wordpress-sdk-2.13.5.zip"
+        },
+        "autoload": {
+          "files": [
+            "start.php"
+          ]
+        }
+      }
     }
   },
   "require": {
-    "gravityops/core": "2.0.5@stable",
-    "freemius/wordpress-sdk": "2.13.4"
+    "gravityops/core": "2.0.11@stable",
+    "freemius/wordpress-sdk": "2.13.5"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
@@ -43,7 +59,8 @@
         "file_patterns": [
           "(^|/)\\.git(/|$)",
           "(^|/)\\.github(/|$)",
-          "\\.git(ignore|modules|attributes)$"
+          "\\.git(ignore|modules|attributes)$",
+          "(^|/)tests(/|$)"
         ]
       }
     }
@@ -56,16 +73,6 @@
     "allow-plugins": {
       "brianhenryie/strauss": true
     }
-  },
-  "scripts": {
-    "prefix-namespaces": [
-      "@php -r \"if (!file_exists('bin')) { mkdir('bin', 0755, true); }\"",
-      "@php -r \"if (!file_exists('bin/strauss.phar')) { file_put_contents('bin/strauss.phar', file_get_contents('https://github.com/BrianHenryIE/strauss/releases/latest/download/strauss.phar')); }\"",
-      "@php bin/strauss.phar",
-      "@php -r \"unlink('bin/strauss.phar');\"",
-      "@php -r \"if (is_dir('bin')) rmdir('bin');\"",
-      "@composer dump-autoload"
-    ]
   },
   "autoload": {
     "classmap": [

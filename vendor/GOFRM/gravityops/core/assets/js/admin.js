@@ -96,6 +96,129 @@
 		return fallback;
 	}
 
+	function initTableFilters() {
+		qsa('[data-gops-table-filter]').forEach(function (root) {
+			const rows = qsa('[data-gops-filter-row]', root);
+			const search = qs('[data-gops-filter-search]', root);
+			const selects = qsa('[data-gops-filter-select]', root);
+			const count = qs('[data-gops-filter-count]', root);
+			const empty = qs('[data-gops-filter-empty]', root);
+			const itemLabel =
+				root.getAttribute('data-gops-item-label') || 'item';
+
+			function applyFilters() {
+				const query = search ? search.value.trim().toLowerCase() : '';
+				let visible = 0;
+
+				rows.forEach(function (row) {
+					const matchesSearch =
+						!query || row.textContent.toLowerCase().includes(query);
+					const matchesSelects = selects.every(function (select) {
+						const value = select.value;
+						const key = select.getAttribute(
+							'data-gops-filter-select'
+						);
+						return (
+							!value ||
+							row.getAttribute('data-gops-filter-' + key) ===
+								value
+						);
+					});
+					const matches = matchesSearch && matchesSelects;
+					row.hidden = !matches;
+					if (matches) {
+						visible += 1;
+					}
+				});
+
+				if (count) {
+					count.textContent =
+						visible +
+						' ' +
+						(visible === 1 ? itemLabel : itemLabel + 's');
+				}
+				if (empty) {
+					empty.hidden = visible !== 0;
+				}
+			}
+
+			if (search) {
+				search.addEventListener('input', applyFilters);
+			}
+			selects.forEach(function (select) {
+				select.addEventListener('change', applyFilters);
+			});
+			applyFilters();
+		});
+	}
+
+	document.addEventListener('submit', function (event) {
+		const form = event.target.closest('.gops-feed-toggle');
+		if (!form || !window.fetch || !window.FormData) {
+			return;
+		}
+
+		event.preventDefault();
+		const button = qs('button[type="submit"]', form);
+		const row = form.closest('tr');
+		const badge = row ? qs('.gops-feed-status .gops-badge', row) : null;
+		const payload = new FormData(form);
+		payload.set('action', form.getAttribute('data-gops-ajax-action'));
+		setButtonLoading(button, true);
+
+		fetch(form.getAttribute('data-gops-ajax-url'), {
+			method: 'POST',
+			credentials: 'same-origin',
+			body: payload,
+		})
+			.then(function (response) {
+				return response.json();
+			})
+			.then(function (response) {
+				if (!response || !response.success) {
+					throw new Error(
+						response && response.data && response.data.message
+							? response.data.message
+							: 'The feed status could not be updated.'
+					);
+				}
+
+				button.textContent = response.data.action_label;
+				button.classList.toggle(
+					'button-primary',
+					!response.data.active
+				);
+				if (badge) {
+					badge.textContent = response.data.status_label;
+					badge.classList.toggle(
+						'gops-badge--ok',
+						response.data.active
+					);
+					badge.classList.toggle(
+						'gops-badge--warn',
+						!response.data.active
+					);
+				}
+			})
+			.catch(function (error) {
+				showNotice(
+					'error',
+					error && error.message
+						? error.message
+						: 'The feed status could not be updated.'
+				);
+			})
+			.finally(function () {
+				setButtonLoading(button, false);
+			});
+	});
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initTableFilters);
+	} else {
+		initTableFilters();
+	}
+
 	function setDocsLoading(docsRoot, isLoading) {
 		if (!docsRoot) {
 			return;

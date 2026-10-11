@@ -670,11 +670,17 @@
     margin-right: 0.5rem;
 }
 
-/* Gravity Forms styling */
+/* Gravity Forms styling.
+   Both element shapes are listed: Gravity Forms 2.x rendered these as
+   <input type="submit">, 3.0 renders them as <button>. The submit button already
+   carried its button.* variant; next/previous did not, so a multi-page forum form
+   silently lost its branding on the 3.0 upgrade. */
 .gform_wrapper .gform_footer input.gform_button,
 .gform_wrapper .gform_footer button.gform_button,
 .gform_wrapper .gform_page_footer input.gform_next_button,
-.gform_wrapper .gform_page_footer input.gform_previous_button {
+.gform_wrapper .gform_page_footer button.gform_next_button,
+.gform_wrapper .gform_page_footer input.gform_previous_button,
+.gform_wrapper .gform_page_footer button.gform_previous_button {
     background: var(--gofrm-primary) !important;
     color: white !important;
     padding: 0.75rem 1.5rem !important;
@@ -685,7 +691,8 @@
     font-size: 1rem !important;
 }
 
-.gform_wrapper .gform_footer input.gform_button:hover {
+.gform_wrapper .gform_footer input.gform_button:hover,
+.gform_wrapper .gform_footer button.gform_button:hover {
     opacity: 0.9 !important;
 }
 .gofrm-readonly input,

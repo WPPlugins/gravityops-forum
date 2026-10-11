@@ -3,7 +3,9 @@
 // Functions and constants
 
 namespace {
-    if(!function_exists('\\trigger_deprecation')){
+if(!defined('FILTER_VALIDATE_BOOL') && defined('GOFRM_FILTER_VALIDATE_BOOL')) {
+    define('FILTER_VALIDATE_BOOL', GOFRM_FILTER_VALIDATE_BOOL);
+}    if(!function_exists('\\trigger_deprecation')){
         function trigger_deprecation(...$args) {
             return \gofrm_trigger_deprecation(...func_get_args());
         }
@@ -22,7 +24,8 @@ namespace GOFRM {
      * @phpstan-type ClassAliasArray array{'type':'class',isabstract:bool,classname:string,namespace?:string,extends:string,implements:array<string>}
      * @phpstan-type InterfaceAliasArray array{'type':'interface',interfacename:string,namespace?:string,extends:array<string>}
      * @phpstan-type TraitAliasArray array{'type':'trait',traitname:string,namespace?:string,use:array<string>}
-     * @phpstan-type AutoloadAliasArray array<string,ClassAliasArray|InterfaceAliasArray|TraitAliasArray>
+     * @phpstan-type EnumAliasArray array{'type':'enum',enumname:string,namespace?:string,concrete:string}
+     * @phpstan-type AutoloadAliasArray array<string,ClassAliasArray|InterfaceAliasArray|TraitAliasArray|EnumAliasArray>
      */
     class AliasAutoloader
     {
@@ -228,6 +231,17 @@ namespace GOFRM {
     'isabstract' => false,
     'namespace' => 'GravityOps\\Core\\Utils',
     'extends' => 'GOFRM\\GravityOps\\Core\\Utils\\AssetHelper',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\AdminShellFeedsTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AdminShellFeedsTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\AdminShellFeedsTest',
     'implements' => 
     array (
     ),
@@ -2006,7 +2020,7 @@ namespace GOFRM {
     'extends' => 'GOFRM\\League\\CommonMark\\Extension\\Highlight\\MarkDelimiterProcessor',
     'implements' => 
     array (
-      0 => 'League\\CommonMark\\Delimiter\\Processor\\DelimiterProcessorInterface',
+      0 => 'League\\CommonMark\\Delimiter\\Processor\\CacheableDelimiterProcessorInterface',
     ),
   ),
   'League\\CommonMark\\Extension\\Highlight\\MarkRenderer' => 
@@ -2103,6 +2117,30 @@ namespace GOFRM {
     'implements' => 
     array (
       0 => 'League\\CommonMark\\Parser\\Inline\\InlineParserInterface',
+    ),
+  ),
+  'League\\CommonMark\\Extension\\NormalizeHeadings\\NormalizeHeadingsExtension' => 
+  array (
+    'type' => 'class',
+    'classname' => 'NormalizeHeadingsExtension',
+    'isabstract' => false,
+    'namespace' => 'League\\CommonMark\\Extension\\NormalizeHeadings',
+    'extends' => 'GOFRM\\League\\CommonMark\\Extension\\NormalizeHeadings\\NormalizeHeadingsExtension',
+    'implements' => 
+    array (
+      0 => 'League\\CommonMark\\Extension\\ConfigurableExtensionInterface',
+    ),
+  ),
+  'League\\CommonMark\\Extension\\NormalizeHeadings\\NormalizeHeadingsProcessor' => 
+  array (
+    'type' => 'class',
+    'classname' => 'NormalizeHeadingsProcessor',
+    'isabstract' => false,
+    'namespace' => 'League\\CommonMark\\Extension\\NormalizeHeadings',
+    'extends' => 'GOFRM\\League\\CommonMark\\Extension\\NormalizeHeadings\\NormalizeHeadingsProcessor',
+    'implements' => 
+    array (
+      0 => 'League\\CommonMark\\Environment\\EnvironmentAwareInterface',
     ),
   ),
   'League\\CommonMark\\Extension\\SmartPunct\\DashParser' => 
@@ -2390,6 +2428,17 @@ namespace GOFRM {
     array (
     ),
   ),
+  'League\\CommonMark\\Extension\\TableOfContents\\Node\\TableOfContentsReference' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TableOfContentsReference',
+    'isabstract' => false,
+    'namespace' => 'League\\CommonMark\\Extension\\TableOfContents\\Node',
+    'extends' => 'GOFRM\\League\\CommonMark\\Extension\\TableOfContents\\Node\\TableOfContentsReference',
+    'implements' => 
+    array (
+    ),
+  ),
   'League\\CommonMark\\Extension\\TableOfContents\\Normalizer\\AsIsNormalizerStrategy' => 
   array (
     'type' => 'class',
@@ -2484,6 +2533,29 @@ namespace GOFRM {
     array (
       0 => 'League\\CommonMark\\Renderer\\NodeRendererInterface',
       1 => 'League\\CommonMark\\Xml\\XmlNodeRendererInterface',
+    ),
+  ),
+  'League\\CommonMark\\Extension\\TableOfContents\\TableOfContentsReferenceRenderer' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TableOfContentsReferenceRenderer',
+    'isabstract' => false,
+    'namespace' => 'League\\CommonMark\\Extension\\TableOfContents',
+    'extends' => 'GOFRM\\League\\CommonMark\\Extension\\TableOfContents\\TableOfContentsReferenceRenderer',
+    'implements' => 
+    array (
+      0 => 'League\\CommonMark\\Renderer\\NodeRendererInterface',
+    ),
+  ),
+  'League\\CommonMark\\Extension\\TableOfContents\\TableOfContentsRenderCache' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TableOfContentsRenderCache',
+    'isabstract' => false,
+    'namespace' => 'League\\CommonMark\\Extension\\TableOfContents',
+    'extends' => 'GOFRM\\League\\CommonMark\\Extension\\TableOfContents\\TableOfContentsRenderCache',
+    'implements' => 
+    array (
     ),
   ),
   'League\\CommonMark\\Extension\\TableOfContents\\TableOfContentsRenderer' => 
@@ -4176,6 +4248,17 @@ namespace GOFRM {
     array (
     ),
   ),
+  'TrustedLogin\\Uninstaller' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Uninstaller',
+    'isabstract' => false,
+    'namespace' => 'TrustedLogin',
+    'extends' => 'GOFRM\\TrustedLogin\\Uninstaller',
+    'implements' => 
+    array (
+    ),
+  ),
   'TrustedLogin\\Utils' => 
   array (
     'type' => 'class',
@@ -4827,16 +4910,6 @@ namespace GOFRM {
       0 => 'GOFRM\\Psr\\EventDispatcher\\StoppableEventInterface',
     ),
   ),
-  'Stringable' => 
-  array (
-    'type' => 'interface',
-    'interfacename' => 'Stringable',
-    'namespace' => '\\',
-    'extends' => 
-    array (
-      0 => 'GOFRM_Stringable',
-    ),
-  ),
 );
 
         public function __construct()
@@ -4872,6 +4945,18 @@ namespace GOFRM {
                         $this->traitTemplate(
                             $this->autoloadAliases[$class]
                         )
+                    );
+                    break;
+                case 'enum':
+                    // Enums are final so cannot be aliased with an `extends` shim like classes are; `class_alias()`
+                    // makes the original name a true alias of the renamed enum, preserving case identity (`===`),
+                    // `match` arms, `::cases()`, `::from()` and `instanceof` the enum itself. Unlike the class shim,
+                    // the alias does not implement the enum's original interface names, so `instanceof` against an
+                    // original interface name is false. Enums require PHP 8.1, but this only executes when an enum
+                    // is autoloaded by its original name, i.e. on a runtime already using enums.
+                    \class_alias(
+                        $this->autoloadAliases[$class]['concrete'],
+                        $class
                     );
                     break;
                 default:

@@ -3,7 +3,10 @@
 namespace GOFRM\GravityOps\Core\SuiteCore\Admin;
 
 use GFAPI;
+use GFAddOn;
+use GFCommon;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
+use WP_Error;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit; // Exit if accessed directly.
@@ -151,133 +154,213 @@ class AdminShell {
     }
 
     /**
-     * Render a standard Feeds tab list used by multiple plugins.
+     * Render the legacy shared Feeds tab API through the configurable table renderer.
      *
-     * Each item shows:
-     * - Feed name (link to feed editor)
-     * - Badge Active/Inactive
-     * - Form name (link to form editor)
-     * - A right-aligned Activate/Deactivate button that posts to admin-post.php with provided action.
+     * Existing consumers may keep their current positional call unchanged. New consumers that
+     * need extra columns or filters should call render_feeds_table().
      *
-     * @param array  $feeds_and_forms  Array of [ 'feed' => array, 'form' => array ] rows.
-     * @param string $gf_subview_slug  The subview slug used by the add-on in GF settings (usually $this->_slug).
-     * @param string $plugin_short_title Short plugin title used for the header, e.g., "Asana Integration".
-     * @param string $toggle_action     The admin_post action to handle toggle, used for form action and nonce prefix.
-     * @param array  $workflow_steps    Optional array of workflow steps to display in the feed list.
+     * @param array  $feeds_and_forms    Array of [ 'feed' => array, 'form' => array ] rows.
+     * @param string $gf_subview_slug    Gravity Forms settings subview slug.
+     * @param string $plugin_short_title Short plugin title used for the table heading.
+     * @param string $toggle_action      Admin-post action and nonce prefix for feed toggles.
+     * @param array  $workflow_steps     Optional Gravity Flow steps.
      *
      * @return void
      */
     public function render_feeds_list( $feeds_and_forms, $gf_subview_slug, $plugin_short_title, $toggle_action, $workflow_steps = [] ) {
-        echo '<div class="gops-card">';
-        echo '<h2 class="gops-title" style="margin:0 0 10px;">' . esc_html( $plugin_short_title ) . ' Feeds</h2>';
+        $return_url = 'admin.php?page=' . $gf_subview_slug . '&tab=feeds';
 
-        if ( empty( $feeds_and_forms ) ) {
-            echo '<p>No feeds found. Create one from a form’s settings.</p>';
-        } else {
-            echo '<ul style="margin:0; padding-left:18px;">';
-            foreach ( $feeds_and_forms as $feed_and_form ) {
-                $feed      = $feed_and_form['feed'];
-                $form      = $feed_and_form['form'];
-                $form_id   = $form['id'];
-                $form_name = $form['title'];
-                $feed_id   = $feed['id'];
-                $is_active = (bool) $feed['is_active'];
-                $name      = $feed['meta']['feedName'];
-
-                $edit_form = admin_url( 'admin.php?page=gf_edit_forms&id=' . $form_id );
-                $edit_feed = add_query_arg(
-                    [
-                        'page'    => 'gf_edit_forms',
-                        'view'    => 'settings',
-                        'subview' => $gf_subview_slug,
-                        'fid'     => $feed_id,
-                        'id'      => $form_id,
-                    ],
-                    admin_url( 'admin.php' )
-                );
-
-                echo '<li style="margin-bottom:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">';
-                echo '<a class="gops-link" target="_blank" rel="noopener" href="' . esc_url( $edit_feed ) . '"><strong>' . esc_html( (string) $name ) . '</strong></a>';
-                echo ' — ' . ( $is_active ? '<span class="gops-badge gops-badge--ok">Active</span>' : '<span class="gops-badge gops-badge--warn">Inactive</span>' );
-                echo ' &nbsp; <a class="gops-link" target="_blank" rel="noopener" href="' . esc_url( $edit_form ) . '">' . esc_html( $form_name ) . '</a>';
-                // Toggle button
-                echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block; margin-left:8px;">';
-                echo '<input type="hidden" name="action" value="' . esc_attr( $toggle_action ) . '" />';
-                echo '<input type="hidden" name="return_url" value="' . esc_attr( 'admin.php?page=' . $gf_subview_slug . '&tab=feeds' ) . '" />';
-                echo '<input type="hidden" name="feed_id" value="' . esc_attr( (string) $feed_id ) . '" />';
-                echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( $toggle_action . '_' . $feed_id ) ) . '" />';
-                $label = $is_active ? 'Deactivate' : 'Activate';
-                $cls   = $is_active ? 'button' : 'button button-primary';
-                echo '<button class="' . esc_attr( $cls ) . '" type="submit">' . esc_html( $label ) . '</button>';
-                echo '</form>';
-                echo '</li>';
-            }
-            echo '</ul>';
-        }
-        echo '</div>';
+        $this->render_feeds_table(
+            $feeds_and_forms,
+            [
+                'gf_subview_slug' => $gf_subview_slug,
+                'plugin_title'    => $plugin_short_title,
+                'toggle_action'   => $toggle_action,
+                'return_url'      => $return_url,
+            ]
+        );
 
         if ( ! empty( $workflow_steps ) ) {
-            echo '<div class="gops-card" style="margin-top:20px;">';
-            echo '<h2 class="gops-title" style="margin:0 0 10px;">Workflow Steps</h2>';
-            echo '<ul style="margin:0; padding-left:18px;">';
-			$workflow_toggle_action = str_replace( '_toggle_feed', '_toggle_workflow_step', $toggle_action );
-			if ( $workflow_toggle_action === $toggle_action ) {
-				$workflow_toggle_action = 'gravityops_toggle_workflow_step';
-			}
-
-            foreach ( $workflow_steps as $item ) {
-                $step      = $item['step'];
-                $form      = $item['form'];
-                $form_id   = $form['id'];
-                $form_name = $form['title'];
-                $step_id   = $step['id'];
-                $is_active = (bool) ( $step['is_active'] ?? true );
-                $name      = $step['step_label'] ?? ( 'Step #' . $step_id );
-
-                $edit_step = add_query_arg(
-                    [
-                        'page'    => 'gf_edit_forms',
-                        'view'    => 'settings',
-                        'subview' => 'gravityflow',
-                        'fid'     => $step_id,
-                        'id'      => $form_id,
-                    ],
-                    admin_url( 'admin.php' )
-                );
-
-                echo '<li style="margin-bottom:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">';
-                echo '<a class="gops-link" target="_blank" rel="noopener" href="' . esc_url( $edit_step ) . '"><strong>' . esc_html( (string) $name ) . '</strong></a>';
-                echo ' — ' . ( $is_active ? '<span class="gops-badge gops-badge--ok">Active</span>' : '<span class="gops-badge gops-badge--warn">Inactive</span>' );
-                echo ' &nbsp; <a class="gops-link" target="_blank" rel="noopener" href="' . esc_url( admin_url( 'admin.php?page=gf_edit_forms&id=' . $form_id ) ) . '">' . esc_html( $form_name ) . '</a>';
-                // Toggle button for workflow step
-                echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block; margin-left:8px;">';
-                echo '<input type="hidden" name="action" value="' . esc_attr( $workflow_toggle_action ) . '" />';
-                echo '<input type="hidden" name="feed_id" value="' . esc_attr( (string) $step_id ) . '" />';
-                echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( $workflow_toggle_action . '_' . $step_id ) ) . '" />';
-
-                echo '<input type="hidden" name="return_url" value="' . esc_attr( 'admin.php?page=' . $gf_subview_slug . '&tab=feeds' ) . '" />';
-                $step_label = $is_active ? 'Deactivate' : 'Activate';
-                $step_cls   = $is_active ? 'button' : 'button button-primary';
-                echo '<button class="' . esc_attr( $step_cls ) . '" type="submit">' . esc_html( $step_label ) . '</button>';
-                echo '</form>';
-
-                echo '</li>';
-            }
-            echo '</ul>';
-            echo '</div>';
+            $this->render_workflow_steps_table( $workflow_steps, $toggle_action, $return_url );
         }
+    }
+
+    /**
+     * Render a searchable feed inventory with shared links, status, and AJAX toggle controls.
+     *
+     * The optional row_callback receives the feed, form, and prebuilt shared cells. It may return
+     * either a cell list or [ 'cells' => [...], 'filters' => [ 'key' => 'value' ] ].
+     *
+     * @param array $feeds_and_forms Array of [ 'feed' => array, 'form' => array ] rows.
+     * @param array $config          Renderer configuration, optionally including workflow_steps.
+     *
+     * @return void
+     */
+    public function render_feeds_table( $feeds_and_forms, $config = [] ) {
+        $feeds_and_forms = is_array( $feeds_and_forms ) ? $feeds_and_forms : [];
+        $config          = is_array( $config ) ? $config : [];
+        $gf_subview_slug = $config['gf_subview_slug'] ?? '';
+        $plugin_title    = isset( $config['plugin_title'] ) ? (string) $config['plugin_title'] : '';
+        $toggle_action   = isset( $config['toggle_action'] ) ? sanitize_key( (string) $config['toggle_action'] ) : '';
+        $return_url      = isset( $config['return_url'] ) ? (string) $config['return_url'] : '';
+        $capability      = isset( $config['capability'] ) ? sanitize_key( (string) $config['capability'] ) : $this->core->suite_menu()->get_parent_capability();
+        $row_callback    = isset( $config['row_callback'] ) && is_callable( $config['row_callback'] ) ? $config['row_callback'] : null;
+        $rows            = [];
+
+        foreach ( $feeds_and_forms as $feed_and_form ) {
+            if ( ! is_array( $feed_and_form ) || ! is_array( $feed_and_form['feed'] ?? null ) ) {
+                continue;
+            }
+
+            $feed      = $feed_and_form['feed'];
+            $form      = is_array( $feed_and_form['form'] ?? null ) ? $feed_and_form['form'] : [];
+            $feed_id   = absint( $feed['id'] ?? 0 );
+            $form_id   = absint( $form['id'] ?? ( $feed['form_id'] ?? 0 ) );
+            $feed_name = sanitize_text_field( (string) ( $feed['meta']['feedName'] ?? ( 'Feed #' . $feed_id ) ) );
+            $form_name = sanitize_text_field( (string) ( $form['title'] ?? 'Form unavailable' ) );
+            $active    = ! empty( $feed['is_active'] );
+            if ( is_string( $gf_subview_slug ) ) {
+                $subview = $gf_subview_slug;
+            } elseif ( is_callable( $gf_subview_slug ) ) {
+                $subview = call_user_func( $gf_subview_slug, $feed, $form );
+            } else {
+                $subview = '';
+            }
+            // Gravity Forms compares the subview against the add-on slug case-sensitively, so the
+            // case has to survive sanitization. sanitize_key() lowercases and would send an add-on
+            // with a mixed-case slug to a subview no callback is registered for — a blank page.
+            $subview   = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $subview );
+            $feed_slug = sanitize_key( (string) ( $feed['addon_slug'] ?? $subview ) );
+            $edit_feed = add_query_arg(
+                [
+                    'page'    => 'gf_edit_forms',
+                    'view'    => 'settings',
+                    'subview' => $subview,
+                    'fid'     => $feed_id,
+                    'id'      => $form_id,
+                ],
+                admin_url( 'admin.php' )
+            );
+            $edit_form = add_query_arg(
+                [
+                    'page' => 'gf_edit_forms',
+                    'id'   => $form_id,
+                ],
+                admin_url( 'admin.php' )
+            );
+            $context   = [
+                'feed'        => $feed,
+                'form'        => $form,
+                'feed_cell'   => [ 'html' => '<a class="gops-link" target="_blank" rel="noopener noreferrer" href="' . esc_url( $edit_feed ) . '"><strong>' . esc_html( $feed_name ) . '</strong></a>' ],
+                'form_cell'   => [ 'html' => '<a class="gops-link" target="_blank" rel="noopener noreferrer" href="' . esc_url( $edit_form ) . '">' . esc_html( $form_name ) . '</a>' ],
+                'status_cell' => [ 'html' => '<span class="gops-feed-status">' . GridRenderer::badge( $active ? 'Active' : 'Inactive', $active ? 'ok' : 'warn' ) . '</span>' ],
+                'action_cell' => [ 'html' => $this->feed_toggle_form( $feed_id, $feed_slug, $active, $toggle_action, $return_url, $capability ) ],
+            ];
+            $row       = $row_callback ? call_user_func( $row_callback, $context ) : [
+                $context['feed_cell'],
+                $context['form_cell'],
+                $context['status_cell'],
+                $context['action_cell'],
+            ];
+
+            if ( is_array( $row ) ) {
+                $rows[] = $row;
+            }
+        }
+
+        $title   = isset( $config['title'] ) ? (string) $config['title'] : trim( $plugin_title . ' Feeds' );
+        $columns = isset( $config['columns'] ) && is_array( $config['columns'] ) ? $config['columns'] : [ 'Feed', 'Form', 'Status', 'Action' ];
+        $filters = isset( $config['filters'] ) && is_array( $config['filters'] ) ? $config['filters'] : [];
+        if ( ! array_key_exists( 'search', $filters ) ) {
+            $filters['search'] = [
+                'label'       => 'Search feeds',
+                'placeholder' => 'Search feeds',
+            ];
+        }
+        if ( ! isset( $filters['no_results'] ) ) {
+            $filters['no_results'] = 'No feeds match the current filters.';
+        }
+
+        $empty = isset( $config['empty'] ) && is_array( $config['empty'] ) ? $config['empty'] : [
+            'title'   => 'No feeds yet',
+            'message' => 'Create one from a form’s settings.',
+        ];
+
+        GridRenderer::table(
+            [
+                'title'      => $title,
+                'intro'      => isset( $config['intro'] ) ? (string) $config['intro'] : 'Open a feed to edit its settings, or change its active status here.',
+                'columns'    => $columns,
+                'rows'       => $rows,
+                'filters'    => $filters,
+                'item_label' => isset( $config['item_label'] ) ? (string) $config['item_label'] : 'feed',
+                'empty'      => $empty,
+            ]
+        );
+
+        if ( ! empty( $config['workflow_steps'] ) && is_array( $config['workflow_steps'] ) ) {
+            $this->render_workflow_steps_table( $config['workflow_steps'], $toggle_action, $return_url );
+        }
+    }
+
+    /**
+     * Render optional Gravity Flow steps beneath a plugin's feed inventory.
+     *
+     * @param array  $workflow_steps Workflow step/form pairs.
+     * @param string $toggle_action  Parent plugin feed-toggle action.
+     * @param string $return_url     Feed tab return URL.
+     *
+     * @return void
+     */
+    private function render_workflow_steps_table( $workflow_steps, $toggle_action, $return_url ) {
+        $workflow_toggle_action = str_replace( '_toggle_feed', '_toggle_workflow_step', $toggle_action );
+        if ( $workflow_toggle_action === $toggle_action ) {
+            $workflow_toggle_action = 'gravityops_toggle_workflow_step';
+        }
+
+        $items = [];
+        foreach ( $workflow_steps as $item ) {
+            if ( ! is_array( $item ) || ! is_array( $item['step'] ?? null ) ) {
+                continue;
+            }
+            $step               = $item['step'];
+            $step['meta']       = [ 'feedName' => $step['step_label'] ?? ( 'Step #' . ( $step['id'] ?? 0 ) ) ];
+            $step['addon_slug'] = 'gravityflow';
+            $items[]            = [
+                'feed' => $step,
+                'form' => is_array( $item['form'] ?? null ) ? $item['form'] : [],
+            ];
+        }
+
+        $this->render_feeds_table(
+            $items,
+            [
+                'gf_subview_slug' => 'gravityflow',
+                'title'           => 'Workflow Steps',
+                'intro'           => 'Open a workflow step to edit its settings, or change its active status here.',
+                'toggle_action'   => $workflow_toggle_action,
+                'return_url'      => $return_url,
+                'item_label'      => 'workflow step',
+                'empty'           => [
+                    'title'   => 'No workflow steps yet',
+                    'message' => 'Create one from a form’s workflow settings.',
+                ],
+            ]
+        );
     }
 
     /**
      * Processes the feed toggle action for a Gravity Forms add-on feed.
      * Validates the request, checks permissions, and toggles the activation state of the feed.
      *
-     * @param string $action_prefix Prefix used for nonce generation and verification.
-     * @param string $return_url URL to redirect to after processing the toggle action.
+     * @param string       $action_prefix Prefix used for nonce generation and verification.
+     * @param string       $return_url   URL to redirect to after processing the toggle action.
+     * @param string|array $feed_slugs  Optional allowed Gravity Forms add-on slug(s).
+     * @param string       $capability  Optional capability override.
      *
      * @return void
      */
-    public function process_feed_toggle( $action_prefix, $return_url ) {
+    public function process_feed_toggle( $action_prefix, $return_url, $feed_slugs = [], $capability = '' ) {
         if ( empty( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) || 'POST' !== ( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ?? '' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
             wp_safe_redirect( admin_url( $return_url ) );
             exit;
@@ -295,23 +378,160 @@ class AdminShell {
             exit;
         }
 
-        if ( ! current_user_can( $this->core->suite_menu()->get_parent_capability() ) ) {
+        $capability = $capability ? sanitize_key( (string) $capability ) : $this->core->suite_menu()->get_parent_capability();
+        if ( ! $this->can_manage_feeds( $capability ) ) {
             wp_safe_redirect( admin_url( $return_url ) );
             exit;
         }
 
-        global $wpdb;
-        $table = $wpdb->prefix . 'gf_addon_feed';
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $row = $wpdb->get_row( $wpdb->prepare( "SELECT is_active FROM $table WHERE id = %d", $fid ) );
-        if ( $row ) {
-            $new = ( (int) $row->is_active ) ? 0 : 1;
-            $wpdb->query( $wpdb->prepare( "UPDATE $table SET is_active = %d WHERE id = %d", $new, $fid ) );
-        }
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $this->toggle_feed_state( $fid, $feed_slugs );
 
         wp_safe_redirect( admin_url( $return_url ) );
         exit;
+    }
+
+    /**
+     * Toggle a feed for the shared AJAX feed-table control.
+     *
+     * @return void
+     */
+    public function ajax_toggle_feed() {
+        $feed_id    = isset( $_POST['feed_id'] ) ? absint( wp_unslash( $_POST['feed_id'] ) ) : 0;
+        $feed_slug  = isset( $_POST['gops_feed_slug'] ) ? sanitize_key( wp_unslash( $_POST['gops_feed_slug'] ) ) : '';
+        $capability = isset( $_POST['gops_capability'] ) ? sanitize_key( wp_unslash( $_POST['gops_capability'] ) ) : '';
+        $nonce      = isset( $_POST['_gops_ajax_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_gops_ajax_nonce'] ) ) : '';
+
+        if (
+            ! $feed_id
+            || '' === $feed_slug
+            || '' === $capability
+            || ! wp_verify_nonce( $nonce, $this->feed_toggle_ajax_nonce_action( $feed_id, $feed_slug, $capability ) )
+        ) {
+            wp_send_json_error( [ 'message' => 'Security check failed. Refresh and try again.' ], 403 );
+        }
+
+        if ( ! $this->can_manage_feeds( $capability ) ) {
+            wp_send_json_error( [ 'message' => 'You do not have permission to manage this feed.' ], 403 );
+        }
+
+        $active = $this->toggle_feed_state( $feed_id, $feed_slug );
+        if ( is_wp_error( $active ) ) {
+            wp_send_json_error( [ 'message' => $active->get_error_message() ], 400 );
+        }
+
+        wp_send_json_success(
+            [
+                'active'       => $active,
+                'action_label' => $active ? 'Deactivate' : 'Activate',
+                'status_label' => $active ? 'Active' : 'Inactive',
+            ]
+        );
+    }
+
+    /**
+     * Build a shared feed activation form with an admin-post fallback.
+     *
+     * @param int    $feed_id      Gravity Forms feed ID.
+     * @param string $feed_slug    Gravity Forms add-on slug.
+     * @param bool   $active       Current active state.
+     * @param string $toggle_action Admin-post fallback action.
+     * @param string $return_url   Feed tab return URL.
+     * @param string $capability   Capability required to toggle the feed.
+     *
+     * @return string
+     */
+    private function feed_toggle_form( $feed_id, $feed_slug, $active, $toggle_action, $return_url, $capability ) {
+        if ( ! $feed_id || '' === $feed_slug || '' === $toggle_action ) {
+            return '';
+        }
+
+        $label = $active ? 'Deactivate' : 'Activate';
+        $class = $active ? 'button' : 'button button-primary';
+        $html  = '<form class="gops-feed-toggle" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-gops-ajax-url="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-gops-ajax-action="gops_toggle_feed">';
+        $html .= '<input type="hidden" name="action" value="' . esc_attr( $toggle_action ) . '">';
+        $html .= '<input type="hidden" name="return_url" value="' . esc_attr( $return_url ) . '">';
+        $html .= '<input type="hidden" name="feed_id" value="' . esc_attr( (string) $feed_id ) . '">';
+        $html .= '<input type="hidden" name="gops_feed_slug" value="' . esc_attr( $feed_slug ) . '">';
+        $html .= '<input type="hidden" name="gops_capability" value="' . esc_attr( $capability ) . '">';
+        $html .= '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( $toggle_action . '_' . $feed_id ) ) . '">';
+        $html .= '<input type="hidden" name="_gops_ajax_nonce" value="' . esc_attr( wp_create_nonce( $this->feed_toggle_ajax_nonce_action( $feed_id, $feed_slug, $capability ) ) ) . '">';
+        $html .= '<button class="' . esc_attr( $class ) . '" type="submit">' . esc_html( $label ) . '</button>';
+        $html .= '</form>';
+
+        return $html;
+    }
+
+    /**
+     * Return the nonce action that binds an AJAX toggle to its feed and capability.
+     *
+     * @param int    $feed_id    Gravity Forms feed ID.
+     * @param string $feed_slug  Gravity Forms add-on slug.
+     * @param string $capability Capability required to toggle the feed.
+     *
+     * @return string
+     */
+    private function feed_toggle_ajax_nonce_action( $feed_id, $feed_slug, $capability ) {
+        return 'gops_toggle_feed_' . $feed_id . '_' . $feed_slug . '_' . $capability;
+    }
+
+    /**
+     * Check the capability protecting a shared feed toggle.
+     *
+     * @param string $capability Capability name.
+     *
+     * @return bool
+     */
+    private function can_manage_feeds( $capability ) {
+        if ( 'gform_full_access' === $capability ) {
+            return current_user_can( $capability );
+        }
+
+        if (
+            str_starts_with( $capability, 'gravityforms_' )
+            && class_exists( GFCommon::class )
+            && method_exists( GFCommon::class, 'current_user_can_any' )
+        ) {
+            return GFCommon::current_user_can_any( [ $capability ] );
+        }
+
+        return current_user_can( $capability );
+    }
+
+    /**
+     * Toggle a Gravity Forms feed through the public API.
+     *
+     * @param int          $feed_id     Gravity Forms feed ID.
+     * @param string|array $feed_slugs  Optional allowed add-on slug(s).
+     *
+     * @return bool|WP_Error New active state or an error.
+     */
+    private function toggle_feed_state( $feed_id, $feed_slugs = [] ) {
+        if ( ! class_exists( GFAPI::class ) ) {
+            return new WP_Error( 'gops_feed_api_unavailable', 'Gravity Forms is unavailable.' );
+        }
+
+        $feed = GFAPI::get_feed( $feed_id );
+        if ( is_wp_error( $feed ) || ! is_array( $feed ) ) {
+            return new WP_Error( 'gops_feed_not_found', 'The selected feed could not be found.' );
+        }
+
+        $feed_slugs = array_filter( array_map( 'sanitize_key', (array) $feed_slugs ) );
+        if ( ! empty( $feed_slugs ) && ! in_array( sanitize_key( (string) ( $feed['addon_slug'] ?? '' ) ), $feed_slugs, true ) ) {
+            return new WP_Error( 'gops_feed_not_found', 'The selected feed could not be found.' );
+        }
+
+        $active = empty( $feed['is_active'] );
+        $addon  = GFAddOn::get_addon_by_slug( (string) ( $feed['addon_slug'] ?? '' ) );
+        if ( ! $addon || ! is_callable( [ $addon, 'update_feed_active' ] ) ) {
+            return new WP_Error( 'gops_feed_addon_unavailable', 'The feed add-on is unavailable.' );
+        }
+        // Use the same public lifecycle as the native Gravity Forms feed toggle.
+        $result = $addon->update_feed_active( $feed_id, $active );
+        if ( is_wp_error( $result ) || false === $result ) {
+            return is_wp_error( $result ) ? $result : new WP_Error( 'gops_feed_toggle_failed', 'The feed state could not be saved.' );
+        }
+
+        return $active;
     }
 
     /**
@@ -487,7 +707,7 @@ class AdminShell {
             'hide_header'   => false,
             'help'          => false,
             'docs_path'     => '',
-            'docs_after'    => 'overview',
+            'docs_after'    => '',
         ];
         $merged   = array_merge( $defaults, $args );
         if ( empty( $merged['freemius_slug'] ) ) {
@@ -514,6 +734,9 @@ class AdminShell {
     /**
      * Add a runtime Markdown docs tab when a docs directory is registered.
      *
+     * Docs appear immediately before Help by default, or at the end when no Help tab exists.
+     * An explicit docs_after value overrides the default placement.
+     *
      * @param array $args Page configuration, passed by reference.
      * @return void
      */
@@ -535,10 +758,15 @@ class AdminShell {
         ];
 
         $tabs          = $args['tabs'];
-        $docs_after    = is_string( $args['docs_after'] ?? '' ) ? $args['docs_after'] : 'overview';
+        $docs_after    = is_string( $args['docs_after'] ?? '' ) ? $args['docs_after'] : '';
         $ordered_tabs  = [];
         $inserted_docs = false;
         foreach ( $tabs as $id => $tab ) {
+            if ( ! $inserted_docs && '' === $docs_after && 'help' === $id ) {
+                $ordered_tabs['docs'] = $docs_tab;
+                $inserted_docs        = true;
+            }
+
             $ordered_tabs[ $id ] = $tab;
             if ( $docs_after === $id ) {
                 $ordered_tabs['docs'] = $docs_tab;
@@ -547,7 +775,7 @@ class AdminShell {
         }
 
         if ( ! $inserted_docs ) {
-            $ordered_tabs = [ 'docs' => $docs_tab ] + $tabs;
+            $ordered_tabs['docs'] = $docs_tab;
         }
 
         $args['tabs'] = $ordered_tabs;
@@ -696,6 +924,7 @@ class AdminShell {
         add_action( 'admin_menu', [ $this, 'register_menus' ], 99 );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
         add_action( 'wp_ajax_gops_load_doc', [ $this, 'ajax_load_doc' ] );
+        add_action( 'wp_ajax_gops_toggle_feed', [ $this, 'ajax_toggle_feed' ] );
 
         // Initialize TrustedLogin on all page loads (for auth redirects and background tasks).
         $this->core->trusted_login();
