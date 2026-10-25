@@ -35,6 +35,7 @@ class Config {
 			'gravityops-workflow-step-runner'             => 'WORKFLOW10GIFT',
 			'gravityops-ai-feed-for-gravity-forms'        => 'AIFEED10GIFT',
 			'gravityops-search'                           => 'SEARCH10GIFT',
+			'gravityops-code-snippet-manager'             => 'SNIPPETS10GIFT',
 		],
 		'trustedlogin_api_key'       => 'd7818caaf4075548',
 		'trustedlogin_webhook_url'   => 'https://brightleafdigital.io/wp-json/trustedlogin/v1/webhook',

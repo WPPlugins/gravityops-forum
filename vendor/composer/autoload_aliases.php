@@ -268,6 +268,17 @@ namespace GOFRM {
     array (
     ),
   ),
+  'GravityOps\\Core\\Tests\\Unit\\SuiteMenuUpdatesTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SuiteMenuUpdatesTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\SuiteMenuUpdatesTest',
+    'implements' => 
+    array (
+    ),
+  ),
   'League\\CommonMark\\CommonMarkConverter' => 
   array (
     'type' => 'class',
@@ -3417,6 +3428,50 @@ namespace GOFRM {
       0 => 'Nette\\Schema\\Schema',
     ),
   ),
+  'Nette\\Schema\\Elements\\ArrayType' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ArrayType',
+    'isabstract' => false,
+    'namespace' => 'Nette\\Schema\\Elements',
+    'extends' => 'GOFRM\\Nette\\Schema\\Elements\\ArrayType',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Nette\\Schema\\Elements\\EnumType' => 
+  array (
+    'type' => 'class',
+    'classname' => 'EnumType',
+    'isabstract' => false,
+    'namespace' => 'Nette\\Schema\\Elements',
+    'extends' => 'GOFRM\\Nette\\Schema\\Elements\\EnumType',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Nette\\Schema\\Elements\\NumberType' => 
+  array (
+    'type' => 'class',
+    'classname' => 'NumberType',
+    'isabstract' => false,
+    'namespace' => 'Nette\\Schema\\Elements',
+    'extends' => 'GOFRM\\Nette\\Schema\\Elements\\NumberType',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Nette\\Schema\\Elements\\StringType' => 
+  array (
+    'type' => 'class',
+    'classname' => 'StringType',
+    'isabstract' => false,
+    'namespace' => 'Nette\\Schema\\Elements',
+    'extends' => 'GOFRM\\Nette\\Schema\\Elements\\StringType',
+    'implements' => 
+    array (
+    ),
+  ),
   'Nette\\Schema\\Elements\\Structure' => 
   array (
     'type' => 'class',
@@ -3427,6 +3482,17 @@ namespace GOFRM {
     'implements' => 
     array (
       0 => 'Nette\\Schema\\Schema',
+    ),
+  ),
+  'Nette\\Schema\\Elements\\TupleType' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TupleType',
+    'isabstract' => false,
+    'namespace' => 'Nette\\Schema\\Elements',
+    'extends' => 'GOFRM\\Nette\\Schema\\Elements\\TupleType',
+    'implements' => 
+    array (
     ),
   ),
   'Nette\\Schema\\Elements\\Type' => 
@@ -3463,6 +3529,17 @@ namespace GOFRM {
     array (
     ),
   ),
+  'Nette\\Schema\\JsonSchema' => 
+  array (
+    'type' => 'class',
+    'classname' => 'JsonSchema',
+    'isabstract' => false,
+    'namespace' => 'Nette\\Schema',
+    'extends' => 'GOFRM\\Nette\\Schema\\JsonSchema',
+    'implements' => 
+    array (
+    ),
+  ),
   'Nette\\Schema\\Message' => 
   array (
     'type' => 'class',
@@ -3481,6 +3558,17 @@ namespace GOFRM {
     'isabstract' => false,
     'namespace' => 'Nette\\Schema',
     'extends' => 'GOFRM\\Nette\\Schema\\Processor',
+    'implements' => 
+    array (
+    ),
+  ),
+  'Nette\\Schema\\TypeExpression' => 
+  array (
+    'type' => 'class',
+    'classname' => 'TypeExpression',
+    'isabstract' => false,
+    'namespace' => 'Nette\\Schema',
+    'extends' => 'GOFRM\\Nette\\Schema\\TypeExpression',
     'implements' => 
     array (
     ),
@@ -4909,6 +4997,20 @@ namespace GOFRM {
     array (
       0 => 'GOFRM\\Psr\\EventDispatcher\\StoppableEventInterface',
     ),
+  ),
+  'Nette\\Schema\\Kind' => 
+  array (
+    'type' => 'enum',
+    'enumname' => 'Kind',
+    'namespace' => 'Nette\\Schema',
+    'concrete' => 'GOFRM\\Nette\\Schema\\Kind',
+  ),
+  'Nette\\Schema\\MergeMode' => 
+  array (
+    'type' => 'enum',
+    'enumname' => 'MergeMode',
+    'namespace' => 'Nette\\Schema',
+    'concrete' => 'GOFRM\\Nette\\Schema\\MergeMode',
   ),
 );
 

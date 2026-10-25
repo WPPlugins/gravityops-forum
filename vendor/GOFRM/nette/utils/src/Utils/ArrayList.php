@@ -8,7 +8,7 @@
 namespace GOFRM\Nette\Utils;
 
 use GOFRM\Nette;
-use function array_splice, array_unshift, count, is_int;
+use function count, is_int;
 
 
 /**

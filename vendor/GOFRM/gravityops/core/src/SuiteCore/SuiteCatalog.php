@@ -180,12 +180,12 @@ class SuiteCatalog {
 				'freemius_helper' => 'gofrm_fs',
 				'wporg_slug'      => 'https://wordpress.org/plugins/gravityops-forum/',
 			],
-			/**'gravityops-code-snippet-manager'             => [
+			'gravityops-code-snippet-manager'             => [
 				'slug'            => 'gravityops-code-snippet-manager',
 				'type'            => 'plugin',
 				'name'            => 'GravityOps Code Snippet Manager',
-				'description'     => 'Add, manage, and update PHP, JavaScript, and CSS snippets.',
-				'marketing_url'   => 'https://brightleafdigital.io/code-snippet-manager/', // todo
+				'description'     => 'Add, manage, and update PHP, JavaScript, HTML, and CSS snippets.',
+				'marketing_url'   => 'https://brightleafdigital.io/gravityops-code-snippet-manager/',
 				'docs_url'        => $this->docs_url,
 				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-code-snippet-manager-changelog/',
 				'is_free'         => false,
@@ -194,7 +194,7 @@ class SuiteCatalog {
 				'free_file'       => '',
 				'freemius_helper' => 'gocsm_fs',
 				'wporg_slug'      => '',
-			],*/
+			],
 			'gravityops-charts'                           => [
 				'slug'            => 'gravityops-charts',
 				'type'            => 'plugin',

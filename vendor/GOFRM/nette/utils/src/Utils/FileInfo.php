@@ -8,7 +8,6 @@
 namespace GOFRM\Nette\Utils;
 
 use GOFRM\Nette;
-use const DIRECTORY_SEPARATOR;
 
 
 /**

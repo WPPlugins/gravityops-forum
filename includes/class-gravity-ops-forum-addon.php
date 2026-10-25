@@ -447,18 +447,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $this->permissions = new Gravity_Ops_Forum_Permissions();
         $this->init_hooks();
         add_filter( 'gform_validation', [$this, 'validate_login_registration'] );
-        add_filter(
-            'wp_new_user_notification_email',
-            [$this, 'suppress_new_user_notification_email'],
-            10,
-            3
-        );
-        add_filter(
-            'wp_send_new_user_notification_to_user',
-            [$this, 'suppress_new_user_notification_boolean'],
-            10,
-            2
-        );
+        add_filter( 'wp_new_user_notification_email', [$this, 'suppress_new_user_notification_email'] );
+        add_filter( 'wp_send_new_user_notification_to_user', [$this, 'suppress_new_user_notification_boolean'] );
         add_action( 'wp_enqueue_scripts', [$this, 'enqueue_assets'] );
     }
 
@@ -1196,14 +1186,14 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     'new_label' => ( $is_locked ? 'Lock Topic' : 'Unlock Topic' ),
                     'is_locked' => !$is_locked,
                 ] );
-                break;
+            // No break: the JSON responder terminates execution.
             case 'sticky':
                 $is_sticky = gform_get_meta( $topic_id, self::PREFIX . 'is_sticky' );
                 $this->repository->sticky_topic( $topic_id, !$is_sticky );
                 wp_send_json_success( [
                     'new_label' => ( $is_sticky ? 'Sticky Topic' : 'Unsticky Topic' ),
                 ] );
-                break;
+            // No break: the JSON responder terminates execution.
             case 'delete':
                 $this->repository->soft_delete_entity( $topic_id, 'topic' );
                 $forum = $this->repository->get_forum_by_id( $forum_id );
@@ -1213,7 +1203,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 wp_send_json_success( [
                     'redirect' => $redirect,
                 ] );
-                break;
+            // No break: the JSON responder terminates execution.
             case 'edit':
                 $new_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
                 if ( empty( $new_content ) ) {
@@ -1235,7 +1225,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 wp_send_json_success( [
                     'content' => nl2br( wp_kses_post( $new_content ) ),
                 ] );
-                break;
+            // No break: the JSON responder terminates execution.
             default:
                 wp_send_json_error( 'Invalid action' );
         }
@@ -1269,7 +1259,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 wp_send_json_success( [
                     'message' => 'Reply deleted',
                 ] );
-                break;
+            // No break: the JSON responder terminates execution.
             case 'edit':
                 $new_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
                 if ( empty( $new_content ) ) {
@@ -1291,7 +1281,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 wp_send_json_success( [
                     'content' => nl2br( wp_kses_post( $new_content ) ),
                 ] );
-                break;
+            // No break: the JSON responder terminates execution.
             default:
                 wp_send_json_error( 'Invalid action' );
         }
@@ -1781,6 +1771,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @param array $caps    The capabilities being checked.
      * @param array $args    Optional arguments passed to the filter (capability, user ID, etc).
      * @return array Updated capabilities array.
+     * @noinspection PhpUnusedParameterInspection Required positional arguments supplied by the registered WordPress/Gravity Forms hook.
      */
     public function grant_forum_caps( $allcaps, $caps, $args ) {
         $user_id = (int) ($args[1] ?? 0);
@@ -1910,8 +1901,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     /**
      * Updates the shortcode map for a given post.
      *
-     * @param int      $post_id The post ID.
-     * @param \WP_Post $post    The post object.
+     * @param int     $post_id The post ID.
+     * @param WP_Post $post    The post object.
      */
     public function update_shortcode_map_on_save( $post_id, $post ) {
         if ( wp_is_post_revision( $post_id ) || 'page' !== $post->post_type || 'publish' !== $post->post_status ) {
@@ -2163,7 +2154,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             $mapped_ids = array_merge( $mapped_ids, $this->get_assignment_mapped_field_ids( $assignment ) );
         }
         $mapped_ids = array_filter( array_unique( $mapped_ids ) );
-        foreach ( $form['fields'] as &$field ) {
+        foreach ( $form['fields'] as $field ) {
             // Never hide these types.
             if ( in_array( $field->type, [
                 'html',
@@ -2219,7 +2210,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             'reg_nickname_field'     => $user->nickname,
             'reg_display_name_field' => $user->display_name,
         ];
-        foreach ( $form['fields'] as &$field ) {
+        foreach ( $form['fields'] as $field ) {
             foreach ( $fields_to_populate as $meta_key => $value ) {
                 if ( isset( $meta[$meta_key] ) && (string) $field->id === (string) $meta[$meta_key] ) {
                     // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
@@ -2309,9 +2300,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 $assignment = $this->convert_meta_to_assignment( (int) ($form['id'] ?? 0), $action_type, $meta );
             }
             if ( 'login' === $action_type ) {
-                return $this->handle_login( $entry, $form, $assignment );
+                return $this->handle_login( $entry, $assignment );
             }
-            return $this->handle_registration( $entry, $form, $assignment );
+            return $this->handle_registration( $entry, $assignment );
         }
         return new WP_Error('invalid_action_type', 'Invalid action type');
     }
@@ -2415,10 +2406,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * Handles profile update for logged-in users.
      *
      * @param array $entry The form entry data.
-     * @param array $form  The form object.
      * @param array $assignment The assignment metadata.
      */
-    protected function handle_profile_update( $entry, $form, $assignment ) {
+    protected function handle_profile_update( $entry, $assignment ) {
         $user_id = get_current_user_id();
         $meta = $assignment['meta'];
         if ( !$user_id ) {
@@ -2762,7 +2752,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     private function get_login_validation_message( $user_error, $form, $assignment ) {
         $error_code = (string) $user_error->get_error_code();
-        $raw_error = (string) $user_error->get_error_message();
+        $raw_error = $user_error->get_error_message();
         $default_message = ( in_array( $error_code, [
             'invalid_username',
             'invalid_email',
@@ -2805,7 +2795,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 if ( is_wp_error( $user ) ) {
                     $validation_result['is_valid'] = false;
                     $validation_message = $this->get_login_validation_message( $user, $form, $assignment );
-                    foreach ( $form['fields'] as &$field ) {
+                    foreach ( $form['fields'] as $field ) {
                         if ( (string) $field->id === (string) $meta['login_username_field'] ) {
                             $field->failed_validation = true;
                             $field->validation_message = $validation_message;
@@ -2824,7 +2814,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     $is_profile = is_user_logged_in() && apply_filters( 'gofrm_enable_profile_editing', true );
                     if ( !$is_profile || $existing_user && wp_get_current_user()->ID !== $existing_user->ID ) {
                         $validation_result['is_valid'] = false;
-                        foreach ( $form['fields'] as &$field ) {
+                        foreach ( $form['fields'] as $field ) {
                             if ( (string) $field->id === (string) $meta['reg_username_field'] ) {
                                 $field->failed_validation = true;
                                 $field->validation_message = 'This username is already taken.';
@@ -2836,9 +2826,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 if ( email_exists( $email ) ) {
                     $existing_user = get_user_by( 'email', $email );
                     $is_profile = is_user_logged_in() && apply_filters( 'gofrm_enable_profile_editing', true );
-                    if ( !$is_profile || $existing_user && (int) wp_get_current_user()->ID !== (int) $existing_user->ID ) {
+                    if ( !$is_profile || $existing_user && wp_get_current_user()->ID !== $existing_user->ID ) {
                         $validation_result['is_valid'] = false;
-                        foreach ( $form['fields'] as &$field ) {
+                        foreach ( $form['fields'] as $field ) {
                             if ( (string) $field->id === (string) $meta['reg_email_field'] ) {
                                 $field->failed_validation = true;
                                 $field->validation_message = 'This email address is already registered.';
@@ -2857,12 +2847,11 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * Handles user login based on form entry and assignment configuration.
      *
      * @param array $entry The entry data submitted via the form.
-     * @param array $form The form configuration details.
      * @param array $assignment The assignment configuration, containing meta information for login fields.
      *
      * @return WP_Error|true
      */
-    protected function handle_login( $entry, $form, $assignment ) {
+    protected function handle_login( $entry, $assignment ) {
         $meta = $assignment['meta'];
         $username = rgar( $entry, (string) ($meta['login_username_field'] ?? '') );
         $password = rgpost( 'input_' . str_replace( '.', '_', (string) ($meta['password_field'] ?? '') ) );
@@ -2879,15 +2868,14 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     }
 
     /**
-     * Handles user registration based on the provided entry data, form settings, and assignment metadata.
+     * Handles user registration based on the provided entry data and assignment metadata.
      *
      * @param array $entry The form entry data submitted by the user.
-     * @param array $form The form object containing form settings and structure.
      * @param array $assignment The assignment metadata, including user registration settings and field mappings.
      *
      * @return int|true|WP_Error
      */
-    protected function handle_registration( $entry, $form, $assignment ) {
+    protected function handle_registration( $entry, $assignment ) {
         $meta = $assignment['meta'];
         $username = rgar( $entry, (string) ($meta['reg_username_field'] ?? '') );
         $email = rgar( $entry, (string) ($meta['reg_email_field'] ?? '') );
@@ -2898,7 +2886,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             return new WP_Error('missing_registration_fields', 'Missing registration field mapping.');
         }
         if ( is_user_logged_in() && apply_filters( 'gofrm_enable_profile_editing', true ) ) {
-            return $this->handle_profile_update( $entry, $form, $assignment );
+            return $this->handle_profile_update( $entry, $assignment );
         }
         self::$is_processing_registration = true;
         $user_id = wp_insert_user( [
@@ -2927,13 +2915,11 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     /**
      * Optionally suppresses the new user notification email.
      *
-     * @param array   $wp_new_user_notification_email The email data to be sent for the new user notification.
-     * @param WP_User $user The user object of the newly created user.
-     * @param string  $blogname The name of the site where the user was created.
+     * @param array $wp_new_user_notification_email The email data to be sent for the new user notification.
      *
      * @return array The potentially modified email data.
      */
-    public function suppress_new_user_notification_email( $wp_new_user_notification_email, $user, $blogname ) {
+    public function suppress_new_user_notification_email( $wp_new_user_notification_email ) {
         // If we are currently processing a registration form, we suppress this.
         if ( self::$is_processing_registration ) {
             return [
@@ -2949,11 +2935,10 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     /**
      * Suppress the new user notification boolean for WP 6.1+.
      *
-     * @param bool    $send Whether to send the email.
-     * @param WP_User $user User object for new user.
+     * @param bool $send Whether to send the email.
      * @return bool
      */
-    public function suppress_new_user_notification_boolean( $send, $user ) {
+    public function suppress_new_user_notification_boolean( $send ) {
         if ( self::$is_processing_registration ) {
             return false;
         }
@@ -3231,7 +3216,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     public function get_configuration_errors() {
         $errors = [];
         // 1. Form Mappings.
-        $global_topic = $this->get_assigned_form( 'topic', 0 );
+        $global_topic = $this->get_assigned_form( 'topic' );
         if ( !$global_topic || 'global' !== ($global_topic['entity_type'] ?? '') ) {
             $errors[] = [
                 'id'      => 'no_global_topic_form',
@@ -3239,7 +3224,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 'tab'     => 'forms',
             ];
         }
-        $global_reply = $this->get_assigned_form( 'reply', 0 );
+        $global_reply = $this->get_assigned_form( 'reply' );
         if ( !$global_reply || 'global' !== ($global_reply['entity_type'] ?? '') ) {
             $errors[] = [
                 'id'      => 'no_global_reply_form',
@@ -3247,7 +3232,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 'tab'     => 'forms',
             ];
         }
-        $global_login = $this->get_assigned_form( 'login', 0 );
+        $global_login = $this->get_assigned_form( 'login' );
         if ( !$global_login ) {
             $errors[] = [
                 'id'      => 'no_login_form',
@@ -3255,7 +3240,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 'tab'     => 'forms',
             ];
         }
-        $global_register = $this->get_assigned_form( 'register', 0 );
+        $global_register = $this->get_assigned_form( 'register' );
         if ( !$global_register ) {
             $errors[] = [
                 'id'      => 'no_registration_form',

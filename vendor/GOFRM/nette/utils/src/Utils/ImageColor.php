@@ -8,7 +8,7 @@
 namespace GOFRM\Nette\Utils;
 
 use GOFRM\Nette;
-use function hexdec, ltrim, max, min, round, strlen;
+use function strlen;
 
 
 /**

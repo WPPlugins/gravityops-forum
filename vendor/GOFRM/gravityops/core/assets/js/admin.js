@@ -568,7 +568,7 @@
 			const box = ensureNoticesContainer(wrap, header);
 			if (box) {
 				const notices = qsa(
-					'#wpbody-content .notice, #wpbody-content .updated, #wpbody-content .error, #wpbody-content .fs-notice, #wpbody-content .update-nag'
+					'#wpbody-content div.notice, #wpbody-content div.updated, #wpbody-content div.error, #wpbody-content div.fs-notice, #wpbody-content div.update-nag'
 				);
 				notices.forEach((n) => {
 					if (n.parentElement !== box) {
@@ -592,7 +592,7 @@
 			);
 			if (box) {
 				qsa(
-					'#wpbody-content .notice, #wpbody-content .updated, #wpbody-content .error, #wpbody-content .fs-notice, #wpbody-content .update-nag'
+					'#wpbody-content div.notice, #wpbody-content div.updated, #wpbody-content div.error, #wpbody-content div.fs-notice, #wpbody-content div.update-nag'
 				).forEach(function (n) {
 					if (n.parentElement !== box) {
 						box.appendChild(n);

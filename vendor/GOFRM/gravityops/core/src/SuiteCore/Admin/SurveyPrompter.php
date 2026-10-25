@@ -369,6 +369,7 @@ class SurveyPrompter {
 					data.survey_action = value;
 				} else if (notice) {
 					data.prefix = notice.dataset.gopsFeedbackPrefix || '';
+					data.capability = notice.dataset.gopsFeedbackCapability || '';
 				}
 
 				event.preventDefault();

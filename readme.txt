@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussions
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -23,6 +23,11 @@ Paid features include:
 *   Forum Boards: Group forums into logical boards.
 
 == Changelog ==
+
+= 1.1.3 | Oct 25, 2026 =
+- Improved additional-field display across older and newer Gravity Forms versions.
+- Updated the GravityOps shared library with clearer premium update requirements, more consistent dashboard navigation and review prompts, corrected Code Snippet Manager links, and more reliable admin table display.
+
 = 1.1.2 | Oct 11, 2026 =
 - Fixed the forum not registering with the GravityOps dashboard in distributed builds.
 - Forum form buttons now keep their branded styling on Gravity Forms 3.0.
@@ -48,6 +53,3 @@ Paid features include:
 = 1.0.1 | Jun 15, 2026 =
 - Improved the upgrade experience when moving from the free version to premium.
 - Added safeguards to help prevent activation issues when both versions are present during an upgrade.
-
-= 1.0.0 =
-* Initial release.

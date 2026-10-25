@@ -2,9 +2,9 @@
   'root' => 
   array (
     'name' => 'gravityops/forum',
-    'pretty_version' => 'v1.1.2',
-    'version' => '1.1.2.0',
-    'reference' => 'ab147a223ff66b17b6f26a6766a849153700f7fb',
+    'pretty_version' => 'v1.1.3',
+    'version' => '1.1.3.0',
+    'reference' => '85b07e6d46798016c4c3a2747a965eacba8a400d',
     'type' => 'library',
     'install_path' => __DIR__ . '/../',
     'aliases' => 
@@ -28,9 +28,9 @@
     ),
     'gravityops/core' => 
     array (
-      'pretty_version' => '2.0.11',
-      'version' => '2.0.11.0',
-      'reference' => 'aff69f377cc7caf996fdc19ca6ddfe3bb7adc7cd',
+      'pretty_version' => '2.0.17',
+      'version' => '2.0.17.0',
+      'reference' => 'a1a5cbdb708dc4846e6bff213ba98a0bb8248d3d',
       'type' => 'library',
       'install_path' => __DIR__ . '/../gravityops/core',
       'aliases' => 
@@ -40,9 +40,9 @@
     ),
     'league/commonmark' => 
     array (
-      'pretty_version' => '2.10.3',
-      'version' => '2.10.3.0',
-      'reference' => '6efbd9c472b91db0a3350fcd601c8332c2382e1f',
+      'pretty_version' => '2.10.4',
+      'version' => '2.10.4.0',
+      'reference' => '40821b7606d8d946bac57dbd2290076c722e3a65',
       'type' => 'library',
       'install_path' => __DIR__ . '/../league/commonmark',
       'aliases' => 
@@ -64,9 +64,9 @@
     ),
     'nette/schema' => 
     array (
-      'pretty_version' => 'v1.3.6',
-      'version' => '1.3.6.0',
-      'reference' => 'c54350438cd6914616f790a49cb424605f421562',
+      'pretty_version' => 'v1.4.0',
+      'version' => '1.4.0.0',
+      'reference' => 'af9fa8a86bfca9b02b10346220db26e62ef942ec',
       'type' => 'library',
       'install_path' => __DIR__ . '/../nette/schema',
       'aliases' => 
@@ -76,9 +76,9 @@
     ),
     'nette/utils' => 
     array (
-      'pretty_version' => 'v4.1.5',
-      'version' => '4.1.5.0',
-      'reference' => 'b043439dbdf954e6c28b5ea7e34b0100f83165e0',
+      'pretty_version' => 'v4.1.6',
+      'version' => '4.1.6.0',
+      'reference' => '6bf24518accf32cf845bca305e0b92078700fd01',
       'type' => 'library',
       'install_path' => __DIR__ . '/../nette/utils',
       'aliases' => 

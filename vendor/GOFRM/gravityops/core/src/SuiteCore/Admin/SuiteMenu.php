@@ -18,6 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Includes methods to ensure the menu exists, render its content, and retrieve its icon.
  */
 class SuiteMenu {
+
+    /**
+     * Slug of the GravityOps parent menu page.
+     */
+    public const MENU_SLUG = 'gravity_ops';
+
     /**
      * SuiteCore instance.
      *
@@ -164,7 +170,10 @@ class SuiteMenu {
 
                     <?php if ( $is_installed ) : ?>
                         <?php if ( $has_update && current_user_can( 'update_plugins' ) && ! empty( $update_file ) ) : ?>
-                            <?php if ( $has_package ) : ?>
+                            <?php if ( ! empty( $item['update_requires_license'] ) ) : ?>
+                                <span class="gops-update-notice">Upgrade your plan or renew your license to install this update.</span>
+                                <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['update_upgrade_url'] ); ?>">Upgrade to Update</a>
+                            <?php elseif ( $has_package ) : ?>
                                 <button class="button button-primary gops-action-button" type="button" data-gops-action="update" data-gops-plugin-file="<?php echo esc_attr( $update_file ); ?>" data-gops-slug="<?php echo esc_attr( $slug ); ?>">Update Now</button>
                             <?php elseif ( ! $is_active && ! empty( $item['premium_file'] ) && $item['premium_file'] === $update_file ) : ?>
                                 <span class="gops-update-notice">Activate to update</span>
@@ -208,7 +217,7 @@ class SuiteMenu {
 	public function ensure_parent_menu( $capability = '' ) {
         global $menu;
 
-        $menu_slug = 'gravity_ops';
+        $menu_slug = self::MENU_SLUG;
 
         // Internal idempotency guard — if we've already added the parent once this request, bail.
         if ( $this->did_parent_menu ) {
@@ -547,10 +556,65 @@ class SuiteMenu {
         $updates_count   = 0;
         $updatable_count = 0;
         foreach ( $items as $key => $item ) {
-            $items[ $key ] = $this->apply_plugin_state( $item, $installed_plugins, $update_response, $updates_count, $updatable_count, $snippet_results );
+            $items[ $key ] = $this->apply_plugin_state( $item, $installed_plugins, $update_response, $updates_count, $snippet_results );
+            $upgrade_url   = $this->get_update_upgrade_url( $item, $items[ $key ]['update_file'] ?? '' );
+
+            $items[ $key ]['update_requires_license'] = '' !== $upgrade_url;
+            $items[ $key ]['update_upgrade_url']      = $upgrade_url;
+            if ( '' !== $upgrade_url ) {
+                $items[ $key ]['has_package'] = false;
+            }
+
+            if ( ! empty( $items[ $key ]['has_update'] ) && ! empty( $items[ $key ]['has_package'] ) ) {
+                ++$updatable_count;
+            }
         }
 
         return [ $items, $updates_count, $updatable_count ];
+    }
+
+    /**
+     * Return the purchase URL when an active premium plugin cannot download updates.
+     *
+     * @param array  $item Catalog item.
+     * @param string $plugin_file Plugin file being updated.
+     * @return string Purchase URL, or an empty string when no license restriction is known.
+     */
+    private function get_update_upgrade_url( $item, $plugin_file ): string {
+        if ( ! is_array( $item ) || empty( $plugin_file ) || ( $item['premium_file'] ?? '' ) !== $plugin_file || ! is_plugin_active( $plugin_file ) ) {
+            return '';
+        }
+
+        $helper = $item['freemius_helper'] ?? '';
+        if ( ! is_callable( $helper ) ) {
+            return '';
+        }
+
+        $fs = call_user_func( $helper );
+        if ( ! is_object( $fs ) || ! method_exists( $fs, 'has_any_active_valid_license' ) || ! method_exists( $fs, 'is_trial' ) ) {
+            return '';
+        }
+
+        if ( $fs->has_any_active_valid_license() ) {
+            return '';
+        }
+
+        // Match the SDK's premium download eligibility, including paid-plan trials.
+        if ( $fs->is_trial() && method_exists( $fs, 'get_trial_plan' ) ) {
+            $trial_plan = $fs->get_trial_plan();
+            if ( is_object( $trial_plan ) && method_exists( $trial_plan, 'is_free' ) && ! $trial_plan->is_free() ) {
+                return '';
+            }
+        }
+
+        if ( method_exists( $fs, 'get_upgrade_url' ) ) {
+            $upgrade_url = $fs->get_upgrade_url();
+            if ( is_string( $upgrade_url ) && '' !== $upgrade_url ) {
+                return $upgrade_url;
+            }
+        }
+
+        return admin_url( 'admin.php?page=' . ( $item['slug'] ?? '' ) . '-pricing' );
     }
 
     /**
@@ -710,12 +774,11 @@ class SuiteMenu {
      * @param array $installed_plugins Installed plugins data.
      * @param array $update_response Update transient response data.
      * @param int   $updates_count Running updates count (by reference).
-     * @param int   $updatable_count Running count of plugins with available package updates (by reference).
      * @param array $snippet_results Optional latest version data from snippet.
      *
      * @return array
      */
-    private function apply_plugin_state( array $item, array $installed_plugins, array $update_response, int &$updates_count, int &$updatable_count, array $snippet_results = [] ): array {
+    private function apply_plugin_state( array $item, array $installed_plugins, array $update_response, int &$updates_count, array $snippet_results = [] ): array {
         $type = $item['type'] ?? 'plugin';
         if ( 'plugin' !== $type ) {
             return $item;
@@ -746,9 +809,6 @@ class SuiteMenu {
 
             if ( $has_update ) {
                 ++$updates_count;
-                if ( $has_package ) {
-                    ++$updatable_count;
-                }
             }
             $item['is_installed']       = $is_installed;
             $item['is_installed_prem']  = ! empty( $item['is_free'] ) ? false : $is_installed;
@@ -835,9 +895,6 @@ class SuiteMenu {
             }
 
             ++$updates_count;
-            if ( $has_package ) {
-                ++$updatable_count;
-            }
         }
 
         if ( $is_active ) {
@@ -1055,6 +1112,19 @@ class SuiteMenu {
 
         $items             = $this->core->catalog()->all();
         $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
+
+        foreach ( $items as $item ) {
+            $upgrade_url = $this->get_update_upgrade_url( $item, $plugin_file );
+            if ( '' !== $upgrade_url ) {
+                wp_send_json_error(
+                    [
+                        'message'     => 'Upgrade your plan or renew your license to install this update.',
+                        'upgrade_url' => $upgrade_url,
+                    ],
+                    403
+                );
+            }
+        }
 
         $current = get_site_transient( 'update_plugins' );
         if ( ! is_object( $current ) || empty( $current->response[ $plugin_file ] ) ) {

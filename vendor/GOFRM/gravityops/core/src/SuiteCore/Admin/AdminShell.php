@@ -690,6 +690,10 @@ class AdminShell {
     /**
      * Register a plugin page to be rendered under the GravityOps parent menu.
      *
+     * Pages are hidden from the menu by default and reached from the dashboard tiles. Pass
+     * `show_in_menu => true` to also list the page as a visible GravityOps submenu item,
+     * labelled with `menu_title`.
+     *
      * @param string $slug Unique slug for the submenu page.
      * @param array  $args Page configuration.
      */
@@ -708,6 +712,7 @@ class AdminShell {
             'help'          => false,
             'docs_path'     => '',
             'docs_after'    => '',
+            'show_in_menu'  => false,
         ];
         $merged   = array_merge( $defaults, $args );
         if ( empty( $merged['freemius_slug'] ) ) {
@@ -815,7 +820,7 @@ class AdminShell {
             }
 
             add_submenu_page(
-                null,
+                empty( $args['show_in_menu'] ) ? null : SuiteMenu::MENU_SLUG,
                 $args['title'] ?? $slug,
                 $args['menu_title'] ?? ( $args['title'] ?? $slug ),
                 $cap,

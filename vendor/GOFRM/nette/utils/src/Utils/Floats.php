@@ -8,7 +8,6 @@
 namespace GOFRM\Nette\Utils;
 
 use GOFRM\Nette;
-use function abs, is_finite, is_nan, max, round;
 
 
 /**
