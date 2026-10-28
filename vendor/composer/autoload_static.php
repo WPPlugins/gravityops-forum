@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitb1a0342206a48dbb9d22e9e49979f899
+class ComposerStaticInitde3f28a0c0e652e92a5ae3c1aab05640
 {
     public static $files = array (
         '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
@@ -15,17 +15,21 @@ class ComposerStaticInitb1a0342206a48dbb9d22e9e49979f899
         'Gravity_Flow_Step_Forum' => __DIR__ . '/../..' . '/includes/class-gravity-flow-step-forum.php',
         'Gravity_Ops_Forum_Addon' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-addon.php',
         'Gravity_Ops_Forum_Entry_Repository' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-entry-repository.php',
+        'Gravity_Ops_Forum_Nav_Menu' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-nav-menu.php',
         'Gravity_Ops_Forum_Permissions' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-permissions.php',
         'Gravity_Ops_Forum_Repository' => __DIR__ . '/../..' . '/includes/interface-gravity-ops-forum-repository.php',
         'Gravity_Ops_Forum_Router' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-router.php',
+        'Gravity_Ops_Forum_SEO' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-seo.php',
         'Gravity_Ops_Forum_Shortcodes' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-shortcodes.php',
+        'Gravity_Ops_Forum_Sitemap_Provider' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-sitemap-provider.php',
         'Gravity_Ops_Forum_Subscriptions' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-subscriptions.php',
+        'Gravity_Ops_Forum_Yoast_Sitemap_Provider' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-yoast-sitemap-provider.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInitb1a0342206a48dbb9d22e9e49979f899::$classMap;
+            $loader->classMap = ComposerStaticInitde3f28a0c0e652e92a5ae3c1aab05640::$classMap;
 
         }, null, ClassLoader::class);
     }

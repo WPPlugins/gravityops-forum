@@ -10,9 +10,13 @@ return array(
     'Gravity_Flow_Step_Forum' => $baseDir . '/includes/class-gravity-flow-step-forum.php',
     'Gravity_Ops_Forum_Addon' => $baseDir . '/includes/class-gravity-ops-forum-addon.php',
     'Gravity_Ops_Forum_Entry_Repository' => $baseDir . '/includes/class-gravity-ops-forum-entry-repository.php',
+    'Gravity_Ops_Forum_Nav_Menu' => $baseDir . '/includes/class-gravity-ops-forum-nav-menu.php',
     'Gravity_Ops_Forum_Permissions' => $baseDir . '/includes/class-gravity-ops-forum-permissions.php',
     'Gravity_Ops_Forum_Repository' => $baseDir . '/includes/interface-gravity-ops-forum-repository.php',
     'Gravity_Ops_Forum_Router' => $baseDir . '/includes/class-gravity-ops-forum-router.php',
+    'Gravity_Ops_Forum_SEO' => $baseDir . '/includes/class-gravity-ops-forum-seo.php',
     'Gravity_Ops_Forum_Shortcodes' => $baseDir . '/includes/class-gravity-ops-forum-shortcodes.php',
+    'Gravity_Ops_Forum_Sitemap_Provider' => $baseDir . '/includes/class-gravity-ops-forum-sitemap-provider.php',
     'Gravity_Ops_Forum_Subscriptions' => $baseDir . '/includes/class-gravity-ops-forum-subscriptions.php',
+    'Gravity_Ops_Forum_Yoast_Sitemap_Provider' => $baseDir . '/includes/class-gravity-ops-forum-yoast-sitemap-provider.php',
 );

@@ -38,3 +38,19 @@ If you encounter **404 Not Found** errors or if navigation is not working after 
 3. **Flush Rewrite Rules:** Go to **Settings > Permalinks** in the main WordPress menu and simply click **Save Changes** without making any changes to the permalink structure.
 4. **Check for Conflicts:** Ensure that no other page or post on your site has the same slug as your "Forum Base Slug."
 5. **Shortcode Mode Configuration:** If using shortcode mode (rewrites disabled), ensure you have at least one page with the `[gofrm_index]` shortcode. This page will act as the "Home" for your forum navigation.
+
+## 4. Canonical URLs
+
+When custom rewrite rules are enabled, forum and topic links use the pretty URL everywhere, including inside shortcodes. A shortcode only skips the theme header and footer. It does not create a second `?gofrm_forum=` or `?gofrm_topic=` address.
+
+Old query-string links redirect with a 301 to that canonical URL. The redirect runs only on GET requests and keeps `gofrm_tag`, `gofrm_notice`, and `paged`. Pretty routes are not redirected to themselves.
+
+If **Strict Pretty URLs** is off and a dedicated page is the canonical address, that page URL stays canonical. Disabling rewrite rules also keeps the query-string addresses.
+
+## 5. Titles and SEO
+
+Pretty forum routes are not WordPress pages, so without this integration every hub, forum, and topic page would use the blog title. On those routes the plugin sets the document title from the forum hub title, forum name, or topic title.
+
+If Yoast SEO or Rank Math is active, the same title, description, canonical URL, robots directive, and Open Graph values are passed to that plugin. The plugin suppresses that plugin's schema graph on these routes so the blog graph is not used, and public topics include `DiscussionForumPosting` JSON-LD. Sites without an SEO plugin get a canonical link and meta description directly.
+
+Public forums and topics are added to the Yoast or Rank Math sitemap as `gofrm-sitemap.xml`. Draft, private, and hidden forums, and forums anonymous visitors cannot view, are omitted and marked `noindex`. Shortcode pages keep the WordPress page title. Profile and logout routes are not given forum SEO.

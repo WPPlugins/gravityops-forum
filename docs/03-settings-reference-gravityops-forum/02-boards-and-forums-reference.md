@@ -60,6 +60,7 @@ When creating or editing a forum, you will find the following fields:
     -   **Hidden**: Login is required, access-set rules apply, and the forum is not listed in non-admin indexes.
     -   **Draft**: The forum and its topics are hidden from all non-administrative users (`manage_options`).
 -   **Access Set**: A dropdown to select which permission group applies to this forum. Access sets define who can view, post, and moderate content. You can manage these sets in the **Access** tab.
+-   **Start Topics Access Set**: Optional. Leave this as **Same as Forum Access** unless starting a topic should require a higher set than viewing or replying. Users must meet both sets to start a topic. Reply access is unchanged. Use a higher set such as **Moderator** when only staff should open topics.
 -   **Topics Per Page**: Controls how many topics are shown per page in this forum's topic list. Default is `20`.
 -   **ID**: Each forum has a unique ID, which can be found in the ID column of the forums list. This ID is used by `[gofrm_forum id="..."]`. For `[gofrm_topic]`, use the topic entry ID.
 

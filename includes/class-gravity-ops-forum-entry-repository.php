@@ -756,6 +756,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			'slug'            => $data['slug'],
 			'description'     => $data['description'] ?? '',
 			'access_id'       => $data['access_id'] ?? 0,
+			'topic_access_id' => $data['topic_access_id'] ?? 0,
 			'status'          => $data['status'] ?? 'active',
 			'topics_per_page' => $data['topics_per_page'] ?? 20,
 		];

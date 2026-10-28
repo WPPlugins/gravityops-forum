@@ -41,3 +41,11 @@ The plugin will **automatically discover** these pages and ensure that links (li
 
 **Customizing the Mapping:**
 You can manually override the automatic discovery in the **Configuration** tab under **Advanced Page Mapping**.
+
+When rewrite rules are enabled, links inside a shortcode use the same pretty URL as the rest of the forum. They do not fall back to `?gofrm_forum=` or `?gofrm_topic=` just because the view is embedded.
+
+## 4. Classic Navigation Menu Items
+
+On **Appearance → Menus**, the **GravityOps Forum** box can add three links: **Forum index**, **Profile**, and **Logout**. Each item stores which link it is. The URL is filled in when the menu is displayed, so a slug change and the logout nonce stay current. The Site Editor navigation block is not included.
+
+Logout, including the header Logout button, returns to the forum hub and shows a "You are now logged out." notice. It does not stay on the page that was open.

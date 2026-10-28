@@ -34,6 +34,15 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     protected $subscriptions;
 
     /**
+     * The SEO integration.
+     *
+     * Created before init when a sitemap provider asks for it.
+     *
+     * @var Gravity_Ops_Forum_SEO
+     */
+    protected $seo;
+
+    /**
      * The add-on version.
      *
      * @var string
@@ -163,6 +172,41 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_repository() {
         return $this->repository;
+    }
+
+    /**
+     * Get the SEO integration, creating it early enough for sitemap providers.
+     *
+     * @return Gravity_Ops_Forum_SEO
+     */
+    public function get_seo() {
+        if ( !$this->seo instanceof Gravity_Ops_Forum_SEO ) {
+            if ( !$this->repository ) {
+                $this->repository = new Gravity_Ops_Forum_Entry_Repository();
+            }
+            $this->seo = new Gravity_Ops_Forum_SEO($this->repository);
+        }
+        return $this->seo;
+    }
+
+    /**
+     * Register the forum sitemap with Yoast.
+     *
+     * @param array $providers The registered sitemap providers.
+     * @return array
+     */
+    public function register_yoast_sitemap_provider( $providers ) {
+        return $this->get_seo()->register_yoast_sitemap_provider( $providers );
+    }
+
+    /**
+     * Register the forum sitemap with Rank Math.
+     *
+     * @param array $providers The registered sitemap providers.
+     * @return array
+     */
+    public function register_rank_math_sitemap_provider( $providers ) {
+        return $this->get_seo()->register_rank_math_sitemap_provider( $providers );
     }
 
     /**
@@ -349,6 +393,22 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     }
 
     /**
+     * Format forum post content while preserving rich-text block markup.
+     *
+     * The gofrm_format_post_body filter can replace the formatted HTML. Its
+     * return value is passed through wp_kses_post() before it is printed.
+     *
+     * @param string $content The post content.
+     * @return string
+     */
+    public function format_post_body( $content ) {
+        $content = wp_kses_post( (string) $content );
+        $formatted = ( preg_match( '/<(address|article|aside|blockquote|div|dl|fieldset|figure|footer|form|h[1-6]|header|hr|main|nav|ol|p|pre|section|table|ul)\\b/i', $content ) ? $content : wpautop( $content ) );
+        $formatted = apply_filters( 'gofrm_format_post_body', $formatted, $content );
+        return ( is_string( $formatted ) ? wp_kses_post( $formatted ) : $content );
+    }
+
+    /**
      * Get the forum URL based on routing configuration.
      *
      * @param string $type The URL type: 'index', 'forum', 'topic', or 'profile'.
@@ -359,7 +419,6 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $enable_rewrites = $this->get_plugin_setting( 'enable_rewrites' ) !== '0';
         $strict_pretty_urls = $this->get_plugin_setting( 'strict_pretty_urls' ) === '1';
         $base_slug = ( $this->get_plugin_setting( 'forum_slug' ) ?: 'forum' );
-        $is_shortcode = !empty( $GLOBALS[self::PREFIX . 'is_shortcode'] );
         // Check hierarchy: 1. Manual Override, 2. Discovered Page.
         $target_page_id = 0;
         // If strict pretty URLs are enabled, we usually virtualize the URLs, but if rewrites are disabled,
@@ -382,9 +441,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             $index_page_id = $this->get_discovered_page_id( 'index' );
         }
         $is_index_page = $target_page_id && $target_page_id === $index_page_id;
-        if ( $enable_rewrites && !$is_shortcode && 'index' !== $type && ($is_index_page || !$target_page_id) ) {
-            // Pretty URLs enabled and we are not in a shortcode context, and it's not the index.
-            // Index is handled by the base forum slug.
+        if ( $enable_rewrites && 'index' !== $type && ($is_index_page || !$target_page_id) ) {
+            // Pretty URLs when rewrites are on and this view has no separate canonical page.
             switch ( $type ) {
                 case 'forum':
                     $forum_slug = $args['forum_slug'] ?? '';
@@ -420,11 +478,22 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 return wp_nonce_url( $url, 'gofrm_logout' );
             case 'index':
             default:
-                if ( $enable_rewrites && !$is_shortcode && ($is_index_page || !$target_page_id) ) {
+                if ( $enable_rewrites && ($is_index_page || !$target_page_id) ) {
                     return home_url( '/' . $base_slug );
                 }
                 return $base_url;
         }
+    }
+
+    /**
+     * Register sitemap providers before Yoast collects them.
+     *
+     * Yoast runs that collection on after_setup_theme. This add-on's init() is later.
+     */
+    public function pre_init() {
+        parent::pre_init();
+        add_filter( 'wpseo_sitemaps_providers', [$this, 'register_yoast_sitemap_provider'] );
+        add_filter( 'rank_math/sitemap/providers', [$this, 'register_rank_math_sitemap_provider'] );
     }
 
     /**
@@ -440,12 +509,17 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             3
         );
         // Initialize the repository. Starting with Entry-based repository for Phase 1.
-        $this->repository = new Gravity_Ops_Forum_Entry_Repository();
+        if ( !$this->repository ) {
+            $this->repository = new Gravity_Ops_Forum_Entry_Repository();
+        }
         // Initialize sub-components.
         new Gravity_Ops_Forum_Router($this->repository);
         new Gravity_Ops_Forum_Shortcodes($this->repository);
+        $this->get_seo();
+        new Gravity_Ops_Forum_Nav_Menu();
         $this->permissions = new Gravity_Ops_Forum_Permissions();
         $this->init_hooks();
+        add_action( 'init', [$this, 'ensure_topic_access_column'], 1 );
         add_filter( 'gform_validation', [$this, 'validate_login_registration'] );
         add_filter( 'wp_new_user_notification_email', [$this, 'suppress_new_user_notification_email'] );
         add_filter( 'wp_send_new_user_notification_to_user', [$this, 'suppress_new_user_notification_boolean'] );
@@ -1205,7 +1279,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 ] );
             // No break: the JSON responder terminates execution.
             case 'edit':
-                $new_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
+                $new_content = wp_kses_post( wp_unslash( $_POST['content'] ?? '' ) );
                 if ( empty( $new_content ) ) {
                     wp_send_json_error( 'Content cannot be empty' );
                 }
@@ -1223,7 +1297,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     wp_send_json_error( $result->get_error_message() );
                 }
                 wp_send_json_success( [
-                    'content' => nl2br( wp_kses_post( $new_content ) ),
+                    'content' => $this->format_post_body( $new_content ),
                 ] );
             // No break: the JSON responder terminates execution.
             default:
@@ -1261,7 +1335,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 ] );
             // No break: the JSON responder terminates execution.
             case 'edit':
-                $new_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
+                $new_content = wp_kses_post( wp_unslash( $_POST['content'] ?? '' ) );
                 if ( empty( $new_content ) ) {
                     wp_send_json_error( 'Content cannot be empty' );
                 }
@@ -1279,7 +1353,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     wp_send_json_error( $result->get_error_message() );
                 }
                 wp_send_json_success( [
-                    'content' => nl2br( wp_kses_post( $new_content ) ),
+                    'content' => $this->format_post_body( $new_content ),
                 ] );
             // No break: the JSON responder terminates execution.
             default:
@@ -2039,6 +2113,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $slug = sanitize_title( wp_unslash( ( isset( $_POST['slug'] ) && $_POST['slug'] ? $_POST['slug'] : $name ) ) );
         $description = sanitize_textarea_field( wp_unslash( $_POST['description'] ?? '' ) );
         $access_id = absint( $_POST['access_id'] ?? '' );
+        $topic_access_id = absint( $_POST['topic_access_id'] ?? 0 );
         $status = sanitize_text_field( wp_unslash( $_POST['status'] ?? 'active' ) );
         $topics_per_page = absint( $_POST['topics_per_page'] ?? 20 );
         $slug = $this->get_unique_slug( $slug, $this->get_forum_table_name(), $id );
@@ -2050,6 +2125,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             'slug'            => $slug,
             'description'     => $description,
             'access_id'       => $access_id,
+            'topic_access_id' => $topic_access_id,
             'status'          => $status,
             'topics_per_page' => $topics_per_page,
         ] );
@@ -2644,6 +2720,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 $message = 'You do not have permission to view this content.';
                 $type = 'error';
                 break;
+            case 'logged_out':
+                $message = 'You are now logged out.';
+                break;
         }
         if ( !is_string( $message ) || '' === trim( $message ) ) {
             return;
@@ -3035,6 +3114,11 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                         ],
                         [
                             'name'    => 'access_id',
+                            'type'    => 'bigint(20) unsigned',
+                            'default' => 0,
+                        ],
+                        [
+                            'name'    => 'topic_access_id',
                             'type'    => 'bigint(20) unsigned',
                             'default' => 0,
                         ],
@@ -3506,6 +3590,28 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     }
 
     /**
+     * Add the topic access column for existing installations without a version bump.
+     */
+    public function ensure_topic_access_column() {
+        global $wpdb;
+        if ( '1' === get_option( self::PREFIX . 'topic_access_schema' ) ) {
+            return;
+        }
+        $table = $this->get_forum_table_name();
+        $table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+        if ( $table_exists !== $table ) {
+            return;
+        }
+        $column = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} WHERE Field = %s", 'topic_access_id' ) );
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        if ( !$column && false === $wpdb->query( "ALTER TABLE {$table} ADD topic_access_id bigint(20) unsigned NOT NULL DEFAULT 0" ) ) {
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange
+            return;
+        }
+        update_option( self::PREFIX . 'topic_access_schema', '1', false );
+    }
+
+    /**
      * Handle DB upgrades when the add-on version changes.
      *
      * @param string $previous_version The previously installed version.
@@ -3541,6 +3647,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         delete_option( "{$this->prefix}rewrites_enabled" );
         delete_option( "{$this->prefix}flush_rewrite" );
         delete_option( "{$this->prefix}rating_asked" );
+        delete_option( "{$this->prefix}topic_access_schema" );
         // Best-effort cleanup of forum entry meta keys.
         $meta_table = $wpdb->prefix . 'gf_entry_meta';
         $keys = [

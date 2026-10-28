@@ -3,7 +3,7 @@
 /**
  * Plugin Name: GravityOps Forum - Lite
  * Description: Turn Gravity Forms forms and entries into a fully functional forum.
- * Version: 1.1.3
+ * Version: 1.1.4
  * Author: BrightLeaf Digital
  * Author URI: https://brightleafdigital.io/
  * License: GPL-2.0+
@@ -16,7 +16,7 @@ use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
-define( 'GRAVITYOPS_FORUM_VERSION', '1.1.3' );
+define( 'GRAVITYOPS_FORUM_VERSION', '1.1.4' );
 define( 'GRAVITYOPS_FORUM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_BASENAME', plugin_basename( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_PREFIX', 'gofrm_' );
@@ -109,6 +109,9 @@ if ( function_exists( 'gofrm_fs' ) ) {
         require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-router.php';
         require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-shortcodes.php';
         require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-permissions.php';
+        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-sitemap-provider.php';
+        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-seo.php';
+        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-nav-menu.php';
         GFAddOn::register( 'Gravity_Ops_Forum_Addon' );
     }, 5 );
     /**

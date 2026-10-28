@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussions
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -23,6 +23,14 @@ Paid features include:
 *   Forum Boards: Group forums into logical boards.
 
 == Changelog ==
+
+= 1.1.4 | Oct 28, 2026 =
+- Forums can require a higher access set to start topics than to view or reply. Leave Start Topics as Same as Forum Access to keep the previous behavior. Administrators can still start topics.
+- Rich-text posts no longer get an extra line break after every block. Plain text still gets paragraph formatting, and editing a post keeps allowed HTML.
+- When custom rewrite rules are on, links inside shortcodes use the same pretty URL as the rest of the forum. Old query-string forum and topic links redirect to that URL.
+- Pretty forum pages now have their own titles, descriptions, and canonical URLs. Yoast SEO and Rank Math receive the same metadata, and public forums and topics are included in their sitemaps. Draft, private, hidden, and anonymous-blocked forums stay out and are not indexed.
+- Appearance menus can add Forum index, Profile, and Logout links. Logout returns to the forum hub and shows a confirmation.
+- Updated how the Freemius SDK is packaged. The SDK version is unchanged.
 
 = 1.1.3 | Oct 25, 2026 =
 - Improved additional-field display across older and newer Gravity Forms versions.
@@ -49,7 +57,3 @@ Paid features include:
 - Improved the GravityOps dashboard with per-plugin icons, correct changelog links, update checks that no longer hold up the page, and a fix for opening a plugin right after activating it.
 - Individual plugin pages are no longer listed in the WordPress admin sidebar; open them from the GravityOps dashboard instead.
 - Updated the core GravityOps library for more reliable support access, interface fixes that are no longer served from a stale cache, and other small fixes.
-
-= 1.0.1 | Jun 15, 2026 =
-- Improved the upgrade experience when moving from the free version to premium.
-- Added safeguards to help prevent activation issues when both versions are present during an upgrade.

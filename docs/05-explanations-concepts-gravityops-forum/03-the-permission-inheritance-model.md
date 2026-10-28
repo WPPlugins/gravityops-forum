@@ -23,6 +23,8 @@ The permission system follows a two-tier hierarchical model:
 
 This structure allows you to have public and private sections within the same community while ensuring that staff and highly-privileged users can access all content without needing multiple role mappings.
 
+A forum can also set a separate **Start Topics** floor. That floor is added only to the `post` check. View and reply still use the forum's access set. Because access is a superset check, the start-topics set must include a capability the member set lacks. **Moderator** includes `moderate`, so mapping members to **Standard User** and the start-topics floor to **Moderator** lets members reply without letting them open topics.
+
 ## Fail-Closed Security Model
 
 The plugin uses a "fail-closed" security approach to ensure that unauthorized access is prevented:

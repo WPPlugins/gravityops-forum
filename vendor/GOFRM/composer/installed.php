@@ -2,9 +2,9 @@
   'root' => 
   array (
     'name' => 'gravityops/forum',
-    'pretty_version' => 'v1.1.3',
-    'version' => '1.1.3.0',
-    'reference' => '85b07e6d46798016c4c3a2747a965eacba8a400d',
+    'pretty_version' => 'v1.1.4',
+    'version' => '1.1.4.0',
+    'reference' => '811f557957f7bd5d03d7845573b467f6945d2640',
     'type' => 'library',
     'install_path' => __DIR__ . '/../',
     'aliases' => 

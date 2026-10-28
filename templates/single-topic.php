@@ -270,7 +270,7 @@ if ( !$assignment ) {
     $assignment = $addon->get_assigned_form( 'topic', $forum_id );
 }
 $content_field_id = $assignment['meta']['content_field'] ?? 0;
-echo nl2br( wp_kses_post( $topic[$content_field_id] ?? '' ) );
+echo $addon->format_post_body( $topic[$content_field_id] ?? '' );
 ?>
                 </div>
                 <div class="gofrm-post-content-raw gofrm-hidden">
@@ -339,7 +339,7 @@ if ( !empty( $forum_posts ) ) {
             $reply_assignment = $addon->get_assigned_form( 'reply', $forum_id );
         }
         $reply_content_field_id = $reply_assignment['meta']['content_field'] ?? 0;
-        echo nl2br( wp_kses_post( $forum_post[$reply_content_field_id] ?? '' ) );
+        echo $addon->format_post_body( $forum_post[$reply_content_field_id] ?? '' );
         ?>
                             </div>
                             <div class="gofrm-post-content-raw gofrm-hidden">

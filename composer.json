@@ -5,22 +5,6 @@
       "type": "vcs",
       "url": "git@github.com:BrightLeaf-Digital/gravityops.git",
       "no-api": true
-    },
-    "freemius-sdk-patched": {
-      "type": "package",
-      "package": {
-        "name": "freemius/wordpress-sdk",
-        "version": "2.13.5",
-        "dist": {
-          "type": "zip",
-          "url": ".freemius/wordpress-sdk-2.13.5.zip"
-        },
-        "autoload": {
-          "files": [
-            "start.php"
-          ]
-        }
-      }
     }
   },
   "require": {

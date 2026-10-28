@@ -33,6 +33,7 @@ class Gravity_Ops_Forum_Router {
      */
     protected function init_hooks() {
         add_action( 'init', [$this, 'register_rewrite_rules'], 20 );
+        add_action( 'template_redirect', [$this, 'canonicalize_query_urls'], 1 );
         add_action( 'template_redirect', [$this, 'handle_logout'], 5 );
         add_action( 'template_redirect', [$this, 'handle_inherited_access'], 10 );
         add_filter( 'template_include', [$this, 'route_templates'], 99 );
@@ -100,9 +101,105 @@ class Gravity_Ops_Forum_Router {
                 wp_die( 'Security check failed.' );
             }
             wp_logout();
-            wp_safe_redirect( $addon->get_forum_url() );
+            wp_safe_redirect( add_query_arg( 'gofrm_notice', 'logged_out', $addon->get_forum_url() ) );
             exit;
         }
+    }
+
+    /**
+     * Redirect legacy query-string forum URLs to their canonical URLs.
+     *
+     * Pretty routes set rewrite query vars, not $_GET, so they do not redirect to themselves.
+     */
+    public function canonicalize_query_urls() {
+        if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+            return;
+        }
+        $addon = Gravity_Ops_Forum_Addon::get_instance();
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared as a request method, not stored.
+        $request_method = ( isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '' );
+        $forum_key = Gravity_Ops_Forum_Addon::PREFIX . 'forum';
+        if ( $addon->get_plugin_setting( 'enable_rewrites' ) === '0' || 'GET' !== $request_method || empty( $_GET[$forum_key] ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            return;
+        }
+        $forum_slug = sanitize_title( wp_unslash( $_GET[$forum_key] ) );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $forum = $this->repository->get_forum_by_slug( $forum_slug );
+        if ( !$forum ) {
+            return;
+        }
+        $topic_key = Gravity_Ops_Forum_Addon::PREFIX . 'topic';
+        $topic_id = absint( wp_unslash( $_GET[$topic_key] ?? 0 ) );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $url = ( $topic_id ? $addon->get_forum_url( 'topic', [
+            'forum_slug' => $forum_slug,
+            'topic_id'   => $topic_id,
+        ] ) : $addon->get_forum_url( 'forum', [
+            'forum_slug' => $forum_slug,
+        ] ) );
+        $kept = [];
+        foreach ( ['tag', 'notice', 'paged'] as $suffix ) {
+            $key = ( 'paged' === $suffix ? 'paged' : Gravity_Ops_Forum_Addon::PREFIX . $suffix );
+            if ( !isset( $_GET[$key] ) || !is_scalar( $_GET[$key] ) ) {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+                continue;
+            }
+            $kept[$key] = sanitize_text_field( wp_unslash( $_GET[$key] ) );
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        }
+        if ( !empty( $kept ) ) {
+            $url = add_query_arg( $kept, $url );
+        }
+        if ( $this->urls_match( $this->current_request_url(), $url ) ) {
+            return;
+        }
+        wp_safe_redirect( $url, 301 );
+        exit;
+    }
+
+    /**
+     * Build the current request URL without relying on home_url() path prefixing.
+     *
+     * @return string
+     */
+    protected function current_request_url() {
+        $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/' );
+        $host = ( isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '' );
+        if ( '' === $host ) {
+            return home_url( $request_uri );
+        }
+        return set_url_scheme( 'http://' . $host . $request_uri );
+    }
+
+    /**
+     * Compare two URLs after normalizing trailing slashes and query order.
+     *
+     * @param string $left  The current URL.
+     * @param string $right The target URL.
+     * @return bool
+     */
+    protected function urls_match( $left, $right ) {
+        return $this->normalize_url_for_compare( $left ) === $this->normalize_url_for_compare( $right );
+    }
+
+    /**
+     * Normalize a URL for canonical comparison.
+     *
+     * @param string $url The URL to normalize.
+     * @return string
+     */
+    protected function normalize_url_for_compare( $url ) {
+        $parts = wp_parse_url( (string) $url );
+        if ( !is_array( $parts ) ) {
+            return '';
+        }
+        $query = [];
+        if ( !empty( $parts['query'] ) ) {
+            parse_str( $parts['query'], $query );
+        }
+        ksort( $query );
+        return untrailingslashit( (string) ($parts['path'] ?? '') ) . '?' . http_build_query( $query );
     }
 
     /**

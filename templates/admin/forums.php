@@ -70,6 +70,25 @@ foreach ( $access_sets as $set ) {
                 </select>
                 <p class="description">Access sets define the minimum requirements to enter this forum. Users with an equivalent or higher access set (mapped to their role in the "Access" tab) will be able to access this forum using their own permissions.</p>
             </div>
+            <div style="margin-bottom:10px;">
+                <label for="gofrm_topic_access_id">Start Topics Access Set:</label><br>
+                <select id="gofrm_topic_access_id" name="topic_access_id">
+                    <option value="0">Same as Forum Access</option>
+                    <?php 
+foreach ( $access_sets as $set ) {
+    $set = (object) $set;
+    ?>
+                        <option value="<?php 
+    echo esc_attr( $set->id );
+    ?>"><?php 
+    echo esc_html( $set->name );
+    ?></option>
+                    <?php 
+}
+?>
+                </select>
+                <p class="description">Optional extra floor for starting topics. Users must still meet the forum access set. Choose a higher set, such as Moderator, so members can reply but cannot start topics. Leave this as "Same as Forum Access" to keep the existing permissions.</p>
+            </div>
             <?php 
 ?>
             <div style="margin-bottom:10px;">
@@ -191,6 +210,33 @@ if ( empty( $forums ) ) {
         }
         ?>
                                     </select>
+                                </div>
+                                <div style="margin-bottom:10px;">
+                                    <label for="gofrm_edit_topic_access_id_<?php 
+        echo (int) $forum->id;
+        ?>">Start Topics Access Set:</label><br>
+                                    <select id="gofrm_edit_topic_access_id_<?php 
+        echo (int) $forum->id;
+        ?>" name="topic_access_id">
+                                        <option value="0" <?php 
+        selected( $forum->topic_access_id ?? 0, 0 );
+        ?>>Same as Forum Access</option>
+                                        <?php 
+        foreach ( $access_sets as $set ) {
+            $set = (object) $set;
+            ?>
+                                            <option value="<?php 
+            echo esc_attr( $set->id );
+            ?>" <?php 
+            selected( $forum->topic_access_id ?? 0, $set->id );
+            ?>><?php 
+            echo esc_html( $set->name );
+            ?></option>
+                                        <?php 
+        }
+        ?>
+                                    </select>
+                                    <p class="description">Optional extra floor for starting topics. Reply access stays on the forum access set. Choose a higher set, such as Moderator, when only staff should start topics.</p>
                                 </div>
                                 <?php 
         ?>

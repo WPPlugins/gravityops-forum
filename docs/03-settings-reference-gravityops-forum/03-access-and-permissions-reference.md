@@ -72,3 +72,13 @@ Developers can use the following filters to customize the inherited access behav
 -   `gofrm_inherit_access_login_url`: (string) Customize the redirect URL for guests. Defaults to the Forum Profile page.
 -   `gofrm_inherit_access_denied_url`: (string) Customize the redirect URL for logged-in users with insufficient permissions. Defaults to the Forum Index.
 -   `gofrm_enable_profile_editing`: (bool) Master toggle for the profile editing feature. Defaults to `true`.
+
+---
+
+## 6. Start Topics Access
+
+Each forum has one access set that controls who can enter it. Once a user meets that floor, they use their own capabilities, so a member who can reply can also start topics.
+
+**Start Topics Access Set** is an optional second floor on the forum edit screen. Leave it as **Same as Forum Access** to keep the existing behavior. When it is set, starting a topic requires both the forum access set and the start-topics set. Viewing and replying stay on the forum access set.
+
+Choose a higher set than the one members have. The default **Moderator** set includes `moderate`, which **Standard User** does not, so members can still reply while only staff can start topics. WordPress administrators with `manage_options` still bypass both floors.

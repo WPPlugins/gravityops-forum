@@ -108,6 +108,20 @@ class Gravity_Ops_Forum_Permissions {
 
 		$forum_caps = json_decode( (string) $forum_access_set['caps_json'], true ) ?: [];
 
+		// Starting a topic can require a higher access set than viewing or replying.
+		// The user must still meet the forum floor, plus every capability in the topic set.
+		if ( 'post' === $action && ! empty( $forum['topic_access_id'] ) ) {
+			$topic_access_set = $repository->get_access_set( (int) $forum['topic_access_id'] );
+			$topic_caps       = $topic_access_set ? json_decode( (string) $topic_access_set['caps_json'], true ) : [];
+			if ( is_array( $topic_caps ) ) {
+				foreach ( $topic_caps as $cap => $required ) {
+					if ( $required ) {
+						$forum_caps[ $cap ] = 1;
+					}
+				}
+			}
+		}
+
 		// 3. Get user roles and their mapped access sets.
 		if ( ! $user instanceof WP_User || ! $user->exists() ) {
 			$roles = [ 'anonymous' ];
