@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Addon instance. @var $addon */
 $forum_slug         = $addon->get_plugin_setting( 'forum_slug' ) ?: 'forum';
 $forum_title        = $addon->get_plugin_setting( 'forum_title' ) ?: 'Forum Hub';
+$hub_description    = $addon->get_plugin_setting( 'hub_description' );
 $show_avatars       = $addon->get_plugin_setting( 'show_avatars' ) !== '0';
 $enable_rewrites    = $addon->get_plugin_setting( 'enable_rewrites' ) !== '0';
 $strict_pretty_urls = $addon->get_plugin_setting( 'strict_pretty_urls' ) === '1';
@@ -38,6 +39,12 @@ $mapping_fields = [
             <label for="gofrm_forum_title_setting"><strong>Forum Title (Hub):</strong></label><br>
             <input id="gofrm_forum_title_setting" type="text" name="forum_title" value="<?php echo esc_attr( $forum_title ); ?>" class="regular-text" />
             <p class="description">The display title for the forum index. Default is <code>Forum Hub</code>.</p>
+        </div>
+
+        <div style="margin-bottom:20px;">
+            <label for="gofrm_hub_description"><strong>Hub Description:</strong></label><br>
+            <textarea id="gofrm_hub_description" name="hub_description" rows="3" class="large-text"><?= esc_textarea( $hub_description ); ?></textarea>
+            <p class="description">Meta description and social sharing description for the forum index. Leave blank to use the default description based on the hub title.</p>
         </div>
 
         <div style="margin-bottom:20px;">

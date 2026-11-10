@@ -7,6 +7,8 @@ use GOFRM\GravityOps\Core\SuiteCore\Admin\ReviewPrompter;
 use GOFRM\GravityOps\Core\SuiteCore\Admin\SuiteMenu;
 use GOFRM\GravityOps\Core\SuiteCore\Admin\SurveyPrompter;
 use GOFRM\GravityOps\Core\SuiteCore\Admin\TrustedLogin;
+use ReflectionClass;
+use ReflectionException;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -17,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SuiteCore {
 
-	public const VERSION = '2.0.17';
+	public const VERSION = '2.1.0';
 
 	private const STATE_KEY = 'gravityops_suite_core_state';
 
@@ -119,8 +121,8 @@ class SuiteCore {
 	public static function register( array $args = [] ) {
 		$instance = self::local_instance();
 		$instance->register_plugin( $args );
-		$instance->register_boot_hook();
 		$instance->maybe_set_provider( $args );
+		$instance->register_boot_hook();
 		return self::instance();
 	}
 
@@ -252,6 +254,19 @@ class SuiteCore {
 			$this->survey_prompter = new SurveyPrompter( $this );
 		}
 
+		if ( count( $legacy_args ) >= 4 ) {
+			$capability = $legacy_args[4] ?? 'manage_options';
+			$endpoint   = $legacy_args[5] ?? '';
+			$delay      = $legacy_args[6] ?? 5 * DAY_IN_SECONDS;
+			$this->survey_prompter->configure( $capability, $endpoint, $delay );
+			$state = &self::state();
+			$state['survey_products'][ (string) $legacy_args[0] ]['survey_config'] = [
+				'capability' => $capability,
+				'endpoint'   => $endpoint,
+				'delay'      => $delay,
+			];
+		}
+
 		return $this->survey_prompter;
 	}
 
@@ -325,7 +340,10 @@ class SuiteCore {
 		if ( $this->did_boot ) {
 			return;
 		}
+		$this->inherit_loaded_registrations();
+		$this->catalog->boot();
 		$this->shell->boot();
+		$this->suite_menu->register_ajax_handlers();
 		if ( is_admin() ) {
 			$this->survey_prompter()->init();
 			add_action( 'wp_ajax_gops_dismiss_review', [ ReviewPrompter::class, 'ajax_dismiss' ] );
@@ -366,6 +384,12 @@ class SuiteCore {
 			return;
 		}
 
+		$previous = $state['provider'] ?? null;
+		if ( is_object( $previous ) && $previous !== $this && method_exists( $previous, 'shell' ) ) {
+			$this->shell->inherit_registrations( $previous->shell() );
+			$this->retire_provider_hooks( $previous );
+		}
+		$this->inherit_loaded_registrations();
 		$state['provider']         = $this;
 		$state['provider_version'] = self::VERSION;
 
@@ -374,6 +398,70 @@ class SuiteCore {
 			$state['provider_assets_base_url'] = $this->assets_base_url;
 		} elseif ( $this->assets_base_url ) {
 			$state['provider_assets_base_url'] = $this->assets_base_url;
+		}
+	}
+
+	/**
+	 * Recover registrations from every loaded supported older provider copy.
+	 *
+	 * Earlier providers do not export their local instances. Reading only that
+	 * known static property also recovers pages displaced by another old copy.
+	 *
+	 * @return void
+	 */
+	private function inherit_loaded_registrations() {
+		$suffix = implode( '\\', array_slice( explode( '\\', self::class ), -2 ) );
+		foreach ( get_declared_classes() as $class ) {
+			if ( ! preg_match( '/' . preg_quote( $suffix, '/' ) . '$/D', $class ) ) {
+				continue;
+			}
+			try {
+				$reflection = new ReflectionClass( $class );
+			} catch ( ReflectionException $error ) {
+				unset( $error );
+				continue;
+			}
+			if ( ! $reflection->hasProperty( 'local_instance' ) ) {
+				continue;
+			}
+			$property = $reflection->getProperty( 'local_instance' );
+			$property->setAccessible( true );
+			$instance = $property->getValue();
+			if ( is_object( $instance ) && $instance !== $this && method_exists( $instance, 'shell' ) ) {
+				$this->shell->inherit_registrations( $instance->shell() );
+				$this->retire_provider_hooks( $instance );
+			}
+		}
+	}
+
+	/**
+	 * Remove superseded library callbacks when a newer copy arrives after boot.
+	 *
+	 * @param object $previous Previously elected provider.
+	 * @return void
+	 */
+	private function retire_provider_hooks( $previous ) {
+		if ( ! did_action( 'plugins_loaded' ) ) {
+			return;
+		}
+		global $wp_filter;
+		$class  = get_class( $previous );
+		$suffix = implode( '\\', array_slice( explode( '\\', self::class ), -2 ) );
+		if ( ! preg_match( '/' . preg_quote( $suffix, '/' ) . '$/D', $class ) ) {
+			return;
+		}
+		$prefix = substr( $class, 0, -strlen( $suffix ) );
+		foreach ( $wp_filter ?? [] as $hook => $registry ) {
+			foreach ( $registry->callbacks ?? [] as $priority => $callbacks ) {
+				foreach ( $callbacks as $registration ) {
+					$callback = $registration['function'] ?? null;
+					$target   = is_array( $callback ) ? ( $callback[0] ?? null ) : null;
+					$target   = is_object( $target ) ? get_class( $target ) : $target;
+					if ( is_string( $target ) && 0 === strncmp( $target, $prefix, strlen( $prefix ) ) ) {
+						remove_filter( $hook, $callback, $priority );
+					}
+				}
+			}
 		}
 	}
 

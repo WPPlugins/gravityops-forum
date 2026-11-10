@@ -103,6 +103,17 @@ namespace GOFRM {
     array (
     ),
   ),
+  'GravityOps\\Core\\SuiteCore\\Admin\\CampaignNotice' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CampaignNotice',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Admin',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\CampaignNotice',
+    'implements' => 
+    array (
+    ),
+  ),
   'GravityOps\\Core\\SuiteCore\\Admin\\DocsRenderer' => 
   array (
     'type' => 'class',
@@ -121,6 +132,17 @@ namespace GOFRM {
     'isabstract' => false,
     'namespace' => 'GravityOps\\Core\\SuiteCore\\Admin',
     'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\GridRenderer',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Admin\\NewsletterPanel' => 
+  array (
+    'type' => 'class',
+    'classname' => 'NewsletterPanel',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Admin',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\NewsletterPanel',
     'implements' => 
     array (
     ),
@@ -191,6 +213,138 @@ namespace GOFRM {
     array (
     ),
   ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\CampaignValidator' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CampaignValidator',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CampaignValidator',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\CatalogCache' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogCache',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogCache',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\CatalogClient' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogClient',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogClient',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\CatalogRefreshResult' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogRefreshResult',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogRefreshResult',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\CatalogSignatureVerifier' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogSignatureVerifier',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogSignatureVerifier',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\CatalogTrust' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogTrust',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogTrust',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\CatalogValidator' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogValidator',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogValidator',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\ProductNormalizer' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ProductNormalizer',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\ProductNormalizer',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\ProductRegistryValidator' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ProductRegistryValidator',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\ProductRegistryValidator',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\Schema' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Schema',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\Schema',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\SuiteConfigValidator' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SuiteConfigValidator',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\SuiteConfigValidator',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Catalog\\UrlValidator' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UrlValidator',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Catalog',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\UrlValidator',
+    'implements' => 
+    array (
+    ),
+  ),
   'GravityOps\\Core\\SuiteCore\\Config' => 
   array (
     'type' => 'class',
@@ -224,6 +378,53 @@ namespace GOFRM {
     array (
     ),
   ),
+  'GravityOps\\Core\\SuiteCore\\Updates\\FreemiusUpdateProvider' => 
+  array (
+    'type' => 'class',
+    'classname' => 'FreemiusUpdateProvider',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Updates',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\FreemiusUpdateProvider',
+    'implements' => 
+    array (
+      0 => 'GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderInterface',
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Updates\\NoUpdateProvider' => 
+  array (
+    'type' => 'class',
+    'classname' => 'NoUpdateProvider',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Updates',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\NoUpdateProvider',
+    'implements' => 
+    array (
+      0 => 'GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderInterface',
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderRegistry' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UpdateProviderRegistry',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Updates',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderRegistry',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Updates\\WordPressOrgUpdateProvider' => 
+  array (
+    'type' => 'class',
+    'classname' => 'WordPressOrgUpdateProvider',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Updates',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\WordPressOrgUpdateProvider',
+    'implements' => 
+    array (
+      0 => 'GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderInterface',
+    ),
+  ),
   'GravityOps\\Core\\Utils\\AssetHelper' => 
   array (
     'type' => 'class',
@@ -231,6 +432,94 @@ namespace GOFRM {
     'isabstract' => false,
     'namespace' => 'GravityOps\\Core\\Utils',
     'extends' => 'GOFRM\\GravityOps\\Core\\Utils\\AssetHelper',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\CampaignNoticeTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CampaignNoticeTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CampaignNoticeTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\CampaignValidatorTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CampaignValidatorTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CampaignValidatorTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\CatalogClientTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogClientTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CatalogClientTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\CatalogSignatureTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogSignatureTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CatalogSignatureTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\CatalogStaticContractTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogStaticContractTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CatalogStaticContractTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\CatalogValidatorTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CatalogValidatorTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CatalogValidatorTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\NewsletterPanelTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'NewsletterPanelTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\NewsletterPanelTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\UpdateProvidersTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UpdateProvidersTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\UpdateProvidersTest',
     'implements' => 
     array (
     ),
@@ -264,6 +553,17 @@ namespace GOFRM {
     'isabstract' => false,
     'namespace' => 'GravityOps\\Core\\Tests\\Unit',
     'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\FeedbackPrompterTest',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\PreElectionHooksTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'PreElectionHooksTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\PreElectionHooksTest',
     'implements' => 
     array (
     ),
@@ -4406,6 +4706,16 @@ namespace GOFRM {
     'extends' => 
     array (
       0 => 'GOFRM\\Dflydev\\DotAccessData\\DataInterface',
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderInterface' => 
+  array (
+    'type' => 'interface',
+    'interfacename' => 'UpdateProviderInterface',
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Updates',
+    'extends' => 
+    array (
+      0 => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderInterface',
     ),
   ),
   'League\\CommonMark\\ConverterInterface' => 

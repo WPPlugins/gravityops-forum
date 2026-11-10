@@ -79,7 +79,7 @@ class Gravity_Ops_Forum_SEO {
 
 		$this->route_data = false;
 		$addon            = Gravity_Ops_Forum_Addon::get_instance();
-		if ( ! $addon || $addon->get_plugin_setting( 'enable_rewrites' ) === '0' ) {
+		if ( ! $addon || $addon->get_plugin_setting( 'enable_rewrites' ) === '0' || is_404() ) {
 			return false;
 		}
 
@@ -99,7 +99,11 @@ class Gravity_Ops_Forum_SEO {
 
 		$relative = trim( substr( $request_path, strlen( $base_path ) ), '/' );
 		$parts    = explode( '/', $relative );
-		if ( in_array( $parts[0], [ 'profile', 'logout' ], true ) ) {
+		if ( 'profile' === $parts[0] ) {
+			$this->route_data = [ 'type' => 'profile' ];
+			return $this->route_data;
+		}
+		if ( 'logout' === $parts[0] ) {
 			return false;
 		}
 
@@ -130,9 +134,13 @@ class Gravity_Ops_Forum_SEO {
 		$addon     = Gravity_Ops_Forum_Addon::get_instance();
 		$site_name = get_bloginfo( 'name' );
 
-		if ( 'index' === $route['type'] ) {
+		if ( 'profile' === $route['type'] ) {
+			$title       = is_user_logged_in() ? 'My Profile' : 'Login';
+			$description = 'Log in or manage your forum profile.';
+			$canonical   = $addon->get_forum_url( 'profile' );
+		} elseif ( 'index' === $route['type'] ) {
 			$title       = $addon->get_plugin_setting( 'forum_title' ) ?: 'Forum Hub';
-			$description = 'Browse the latest conversations in ' . $title . '.';
+			$description = $addon->get_plugin_setting( 'hub_description' ) ?: 'Browse the latest conversations in ' . $title . '.';
 			$canonical   = $addon->get_forum_url();
 		} else {
 			$forum       = $route['forum'];
@@ -212,6 +220,10 @@ class Gravity_Ops_Forum_SEO {
 	 * @return bool
 	 */
 	protected function is_route_indexable( $route ) {
+		if ( 'profile' === $route['type'] || is_404() ) {
+			return false;
+		}
+
 		if ( 'index' === $route['type'] ) {
 			return ! empty( $this->get_public_forums() );
 		}

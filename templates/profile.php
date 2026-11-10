@@ -15,7 +15,6 @@ if ( !$is_shortcode ) {
 $user = wp_get_current_user();
 $addon = Gravity_Ops_Forum_Addon::get_instance();
 if ( !is_user_logged_in() ) {
-    status_header( 401 );
     $addon->render_notices();
     include GRAVITYOPS_FORUM_PATH . 'templates/account-block.php';
     if ( !$is_shortcode ) {

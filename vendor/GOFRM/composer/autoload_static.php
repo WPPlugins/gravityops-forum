@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInit174df751328efeb5d6e0af7a7a68d808
+class ComposerStaticInit38de1ddcd071c731383d614739b0c857
 {
     public static $files = array (
         'aaf8029d4c24a163ec29888953a8eb3b' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -72,16 +72,35 @@ class ComposerStaticInit174df751328efeb5d6e0af7a7a68d808
         'GOFRM\\Dflydev\\DotAccessData\\Util' => __DIR__ . '/..' . '/dflydev/dot-access-data/src/Util.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\AdminAssetHelper' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/AdminAssetHelper.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\AdminShell' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/AdminShell.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\CampaignNotice' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/CampaignNotice.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\DocsRenderer' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/DocsRenderer.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\GridRenderer' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/GridRenderer.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\NewsletterPanel' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/NewsletterPanel.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\ReviewPrompter' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/ReviewPrompter.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\SettingsForm' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/SettingsForm.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\SuiteMenu' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/SuiteMenu.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\SurveyPrompter' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/SurveyPrompter.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\TrustedLogin' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/TrustedLogin.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CampaignValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CampaignValidator.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogCache' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogCache.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogClient' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogClient.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogRefreshResult' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogRefreshResult.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogSignatureVerifier' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogSignatureVerifier.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogTrust' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogTrust.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogValidator.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\ProductNormalizer' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/ProductNormalizer.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\ProductRegistryValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/ProductRegistryValidator.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\Schema' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/Schema.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\SuiteConfigValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/SuiteConfigValidator.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\UrlValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/UrlValidator.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Config' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Config.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\SuiteCatalog' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/SuiteCatalog.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\SuiteCore' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/SuiteCore.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\FreemiusUpdateProvider' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/FreemiusUpdateProvider.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\NoUpdateProvider' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/NoUpdateProvider.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderInterface' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/UpdateProviderInterface.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderRegistry' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/UpdateProviderRegistry.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\WordPressOrgUpdateProvider' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/WordPressOrgUpdateProvider.php',
         'GOFRM\\GravityOps\\Core\\Traits\\SingletonTrait' => __DIR__ . '/..' . '/gravityops/core/src/Traits/SingletonTrait.php',
         'GOFRM\\GravityOps\\Core\\Utils\\AssetHelper' => __DIR__ . '/..' . '/gravityops/core/src/Utils/AssetHelper.php',
         'GOFRM\\League\\CommonMark\\CommonMarkConverter' => __DIR__ . '/..' . '/league/commonmark/src/CommonMarkConverter.php',
@@ -506,9 +525,9 @@ class ComposerStaticInit174df751328efeb5d6e0af7a7a68d808
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit174df751328efeb5d6e0af7a7a68d808::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit174df751328efeb5d6e0af7a7a68d808::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit174df751328efeb5d6e0af7a7a68d808::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit38de1ddcd071c731383d614739b0c857::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit38de1ddcd071c731383d614739b0c857::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit38de1ddcd071c731383d614739b0c857::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -12,7 +12,7 @@ Instead of redirecting users to the standard WordPress login page, you can embed
 ### Step 1: Create Your Forms
 Create two separate Gravity Forms in your WordPress dashboard:
 1.  **Login Form**: Should include at least a "Username or Email" and a "Password" field.
-    -   **Pro Tip**: Configure the Password field to **Enable Password Visibility Toggle** to help users log in without errors.
+    -   **Pro Tip**: Make both login fields required and turn off Password Confirmation on the login form. Configure the Password field to **Enable Password Visibility Toggle** to help users log in without errors.
 2.  **Registration Form**: Should include "Username," "Email," and "Password" (required). You can also include fields for "Nickname" and "Display Name."
     -   **Pro Tip**: For the registration Password field, enable **Password Confirmation** to prevent users from accidentally registering with a typo in their password. You should also consider enabling the **Password Strength** meter.
 
@@ -37,6 +37,7 @@ Create two separate Gravity Forms in your WordPress dashboard:
 -   **Immediate Activation**: When a user registers, they are automatically logged in and can start participating immediately.
 -   **Profile Updates**: Logged-in users can use the same registration form to update their profile information (Email, Nickname, Display Name, and Password). The Username field remains read-only for existing users.
 -   **No Extra Emails**: Standard WordPress "New User" emails are suppressed because the user sets their own password during registration.
+-   **Confirmations**: Assigned login and registration forms redirect after submission, including premium feeds. You can leave the Gravity Forms default message confirmation unchanged. Unassigned forms keep their own confirmations.
 -   **Seamless Redirects**: If a user was trying to access a specific topic before logging in, they will be returned to that topic after successful authentication.
 
 ## 4. Security

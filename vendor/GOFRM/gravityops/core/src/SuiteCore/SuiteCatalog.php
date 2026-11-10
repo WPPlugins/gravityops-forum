@@ -2,289 +2,163 @@
 
 namespace GOFRM\GravityOps\Core\SuiteCore;
 
+use GOFRM\GravityOps\Core\SuiteCore\Catalog\CatalogClient;
+use GOFRM\GravityOps\Core\SuiteCore\Catalog\CatalogValidator;
+use GOFRM\GravityOps\Core\SuiteCore\Catalog\ProductNormalizer;
+use InvalidArgumentException;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 /**
- * Suite catalog of GravityOps products and their variants.
+ * Backward-compatible facade over the shared validated remote snapshot.
  */
 class SuiteCatalog {
 
 	/**
-	 * The url of the docs site.
+	 * Remote catalog service.
 	 *
-	 * @var string
+	 * @var CatalogClient
 	 */
-	private $docs_url = 'https://brightleafdigital.io/bld-docs/';
+	private $client;
 
 	/**
-	 * Catalog items keyed by slug.
+	 * Compose without network access or hooks before provider election.
 	 *
-	 * @var array<string,array<string,mixed>>
+	 * @param CatalogClient $client Optional client.
 	 */
-	private array $items;
+	public function __construct( $client = null ) {
+		$this->client = $client ?: new CatalogClient();
+	}
 
 	/**
-	 * Constructor method for initializing the class.
+	 * Register the elected provider's cron fallback.
 	 *
 	 * @return void
 	 */
-	public function __construct() {
-		$this->items = $this->build_items();
+	public function boot() {
+		add_action( 'gravityops_catalog_refresh', [ $this, 'refresh' ] );
 	}
 
 	/**
-	 * Return all catalog items.
+	 * Return normalized products with lifecycle visibility applied locally.
 	 *
-	 * @return array<int,array<string,mixed>>
+	 * @return array
 	 */
 	public function all(): array {
-		return array_values( $this->items );
+		$snapshot  = $this->view();
+		$installed = null;
+		return array_values(
+            array_filter(
+            $snapshot['products'] ?? [],
+            static function ( $product ) use ( &$installed ) {
+				if ( 'hidden' === $product['status'] ) {
+					return false;
+				}
+				if ( 'retired' !== $product['status'] ) {
+					return true;
+				}
+				if ( null === $installed ) {
+					if ( ! function_exists( 'get_plugins' ) ) {
+						require_once ABSPATH . 'wp-admin/includes/plugin.php';
+					}
+					$installed = get_plugins();
+				}
+				foreach ( $product['variants'] as $variant ) {
+					if ( isset( $installed[ $variant['plugin_file'] ] ) ) {
+						return true;
+					}
+				}
+				return false;
+			}
+            )
+            );
 	}
 
 	/**
-	 * Find a catalog item by slug.
+	 * Resolve every supported identifier case-insensitively.
 	 *
-	 * @param string $slug Item slug.
-	 * @return array<string,mixed>|null
+	 * @param string $slug Product identity, page slug, or alias.
+	 * @return array|null
 	 */
-	public function find( string $slug ): ?array {
-		return $this->items[ $slug ] ?? null;
+	public function find( $slug ): ?array {
+		if ( ! is_string( $slug ) ) {
+			return null;
+		}
+		foreach ( $this->all() as $product ) {
+			foreach ( array_merge( [ $product['product_id'], $product['canonical_slug'], $product['slug'] ], $product['aliases'] ) as $alias ) {
+				if ( strtolower( $alias ) === strtolower( $slug ) ) {
+					return $product;
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
-	 * Build the catalog items.
+	 * Read complete validated suite metadata from the same snapshot.
 	 *
-	 * @return array<string,array<string,mixed>>
+	 * @return array
 	 */
-	private function build_items(): array {
-		return [
-			'integrate-asana-with-gravity-forms'          => [
-				'slug'            => 'integrate-asana-with-gravity-forms',
-				'type'            => 'plugin',
-				'name'            => 'Integrate Asana with Gravity Forms',
-				'description'     => 'Turn form submissions into Asana tasks instantly.',
-				'marketing_url'   => 'https://brightleafdigital.io/asana-gravity-forms/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/iawgf-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'iawgf-icon.svg',
-				'premium_file'    => 'integrate-asana-with-gravity-forms-premium/integrate-asana-with-gravity-forms.php',
-				'free_file'       => 'integrate-asana-with-gravity-forms/integrate-asana-with-gravity-forms.php',
-				'freemius_helper' => 'iawgf_fs',
-				'wporg_slug'      => 'integrate-asana-with-gravity-forms',
-			],
-			'mass_email_notifications_for_gf'             => [
-				'slug'            => 'mass_email_notifications_for_gf',
-				'type'            => 'plugin',
-				'name'            => 'Mass Email Notifications',
-				'description'     => 'Send bulk emails to Gravity Forms entries.',
-				'marketing_url'   => 'https://brightleafdigital.io/mass-email-notifications-for-gravity-forms/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/mass-email-notifications-for-gravity-forms-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'menfgf-icon.svg',
-				'premium_file'    => 'mass-email-notifications-for-gravity-forms-premium/mass-email-notifications-for-gf.php',
-				'free_file'       => 'mass-email-notifications-for-gravity-forms/mass-email-notifications-for-gf.php',
-				'freemius_helper' => 'menfgf_fs',
-				'wporg_slug'      => 'mass-email-notifications-for-gravity-forms',
-			],
-			'folders-4-gravity'                           => [
-				'slug'            => 'folders-4-gravity',
-				'type'            => 'plugin',
-				'name'            => 'Folders 4 Gravity',
-				'description'     => 'Organize Gravity Forms and GravityView with folders.',
-				'marketing_url'   => 'https://brightleafdigital.io/folders-4-gravity/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/folders4gravity-changelog/',
-				'is_free'         => true,
-				'icon_filename'   => 'f4g-icon.svg',
-				'premium_file'    => '',
-				'free_file'       => 'folders-4-gravity/folders-4-gravity.php',
-				'freemius_helper' => '',
-				'wporg_slug'      => 'folders-4-gravity',
-			],
-			'gravityops-search'                           => [
-				'slug'            => 'gravityops-search',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Search',
-				'description'     => 'Supercharge search across Gravity Forms entries.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-search/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-search-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'search-icon.svg',
-				'premium_file'    => 'gravityops-search-premium/gravityops-search.php',
-				'free_file'       => 'gravityops-search/gravityops-search.php',
-				'freemius_helper' => 'gosp_fs',
-				'wporg_slug'      => 'gravityops-search',
-			],
-			'gravity_ops_global_variables'                => [
-				'slug'            => 'gravity_ops_global_variables',
-				'type'            => 'plugin',
-				'name'            => 'Global Variables',
-				'description'     => 'Create shared variables for GravityMath formulas.',
-				'marketing_url'   => 'https://brightleafdigital.io/global-variables-for-gravity-math/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/global-variables-for-gravity-math-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'gv4gm-icon.svg',
-				'premium_file'    => 'global-variables-for-gravity-math-premium/global-variables-for-gravity-math.php',
-				'free_file'       => '',
-				'freemius_helper' => 'gvfgm_fs',
-				'wporg_slug'      => '',
-			],
-			'Recurring_Form_Submissions_For_Gravity_Form' => [
-				'slug'            => 'Recurring_Form_Submissions_For_Gravity_Form',
-				'type'            => 'plugin',
-				'name'            => 'Recurring Form Submissions',
-				'description'     => 'Schedule recurring Gravity Forms submissions.',
-				'marketing_url'   => 'https://brightleafdigital.io/recurring-form-submissions-for-gravity-forms/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/recurring-form-submissions-for-gravity-forms-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'rfsfgf-icon.svg',
-				'premium_file'    => 'recurring-form-submissions-for-gravity-forms-premium/recurring-form-submissions-for-gravity-form.php',
-				'free_file'       => '',
-				'freemius_helper' => 'rfsfgf_fs',
-				'wporg_slug'      => '',
-			],
-			'kanban-view-for-gravity-view'                => [
-				'slug'            => 'kanban-view-for-gravity-view',
-				'type'            => 'plugin',
-				'name'            => 'Kanban View for GravityView',
-				'description'     => 'Turn GravityView into a kanban project board.',
-				'marketing_url'   => 'https://brightleafdigital.io/turn-gravityview-into-a-kanban-project-board/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/kanban-view-for-gravityview-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'kv4gv-icon.svg',
-				'premium_file'    => 'kanban-view-for-gravity-view-premium/kanban-view-for-gv.php',
-				'free_file'       => '',
-				'freemius_helper' => 'kvfgv_fs',
-				'wporg_slug'      => '',
-			],
-			'gravityops-forum'                            => [
-				'slug'            => 'gravityops-forum',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Forum',
-				'description'     => 'Turn Gravity Forms entries into a functional forum.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-forum/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-forum-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'forum-icon.svg',
-				'premium_file'    => 'gravityops-forum-premium/gravityops-forum.php',
-				'free_file'       => 'gravityops-forum/gravityops-forum.php',
-				'freemius_helper' => 'gofrm_fs',
-				'wporg_slug'      => 'https://wordpress.org/plugins/gravityops-forum/',
-			],
-			'gravityops-code-snippet-manager'             => [
-				'slug'            => 'gravityops-code-snippet-manager',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Code Snippet Manager',
-				'description'     => 'Add, manage, and update PHP, JavaScript, HTML, and CSS snippets.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-code-snippet-manager/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-code-snippet-manager-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'csm-icon.svg',
-				'premium_file'    => 'gravityops-code-snippet-manager/gravityops-code-snippet-manager.php',
-				'free_file'       => '',
-				'freemius_helper' => 'gocsm_fs',
-				'wporg_slug'      => '',
-			],
-			'gravityops-charts'                           => [
-				'slug'            => 'gravityops-charts',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Charts',
-				'description'     => 'Render charts from Gravity Forms entries.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-charts/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-charts-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'charts-icon.svg',
-				'premium_file'    => 'gravityops-charts-premium/gravityops-charts.php',
-				'free_file'       => '',
-				'freemius_helper' => 'gocharts_fs',
-				'wporg_slug'      => '',
-			],
-			'gravityops-multi-media'                      => [
-				'slug'            => 'gravityops-multi-media',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Multi Media',
-				'description'     => 'Embed videos with progress tracking in Gravity Forms.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-multi-media/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-multi-media-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'multimedia-icon.svg',
-				'premium_file'    => 'gravityops-multi-media-premium/gravityops-multi-media.php',
-				'free_file'       => '',
-				'freemius_helper' => 'gomm_fs',
-				'wporg_slug'      => '',
-			],
-			'gravityops-live-field-validation'            => [
-				'slug'            => 'gravityops-live-field-validation',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Live Field Validation',
-				'description'     => 'Real-time AJAX field validation for Gravity Forms.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-live-field-validation/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-live-field-validation-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'lfv-icon.svg',
-				'premium_file'    => 'gravityops-live-field-validation-premium/gravityops-live-field-validation.php',
-				'free_file'       => '',
-				'freemius_helper' => 'golfv_fs',
-				'wporg_slug'      => '',
-			],
-			'gravityops-multi-path-step'                  => [
-				'slug'            => 'gravityops-multi-path-step',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Multi-Path Step',
-				'description'     => 'Add configurable multi-path Gravity Flow decision steps.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-multi-path-step/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-multi-path-step-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'mps-icon.svg',
-				'premium_file'    => 'gravityops-multi-path-step-premium/gravityops-multi-path-step.php',
-				'free_file'       => '',
-				'freemius_helper' => 'gomps_fs',
-				'wporg_slug'      => '',
-			],
-			'gravityops-workflow-step-runner'             => [
-				'slug'            => 'gravityops-workflow-step-runner',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps Workflow Step Runner',
-				'description'     => 'Temporarily send Gravity Forms entries through Gravity Flow workflow steps.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-workflow-step-runner/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-workflow-step-runner-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'wsr-icon.svg',
-				'premium_file'    => 'gravityops-workflow-step-runner-premium/gravityops-workflow-step-runner.php',
-				'free_file'       => '',
-				'freemius_helper' => 'gowsr_fs',
-				'wporg_slug'      => '',
-			],
-			'gravityops-ai-feed-for-gravity-forms'        => [
-				'slug'            => 'gravityops-ai-feed-for-gravity-forms',
-				'type'            => 'plugin',
-				'name'            => 'GravityOps AI Feed',
-				'description'     => 'Run AI text and image generation from Gravity Forms feeds.',
-				'marketing_url'   => 'https://brightleafdigital.io/gravityops-ai-feed/',
-				'docs_url'        => $this->docs_url,
-				'changelog_url'   => 'https://brightleafdigital.io/docs/gravityops-ai-feed-for-gravity-forms-changelog/',
-				'is_free'         => false,
-				'icon_filename'   => 'goaif-icon.svg',
-				'premium_file'    => 'gravityops-ai-feed-for-gravity-forms/gravityops-ai-feed-for-gravity-forms.php',
-				'free_file'       => '',
-				'freemius_helper' => 'goaif_fs',
-				'wporg_slug'      => '',
-			],
-		];
+	public function suite(): array {
+		return $this->view()['suite'] ?? [];
+	}
+
+	/**
+	 * Apply local filters to a working copy, retaining the accepted original.
+	 *
+	 * @return array
+	 */
+	private function view(): array {
+		$snapshot = $this->client->snapshot();
+		if ( ! $snapshot ) {
+			return [];
+		}
+		$normalizer = new ProductNormalizer();
+		$original   = $normalizer->normalize( $snapshot['products'] );
+		try {
+			$copy             = $snapshot;
+			$copy['suite']    = apply_filters( 'gravityops_suite_catalog_suite', $snapshot['suite'] );
+			$copy['products'] = $normalizer->public_records( apply_filters( 'gravityops_suite_catalog_products', $original ) );
+			$copy             = ( new CatalogValidator() )->validate( $copy );
+			$copy['products'] = $normalizer->normalize( $copy['products'] );
+			return $copy;
+		} catch ( InvalidArgumentException $error ) {
+			unset( $error );
+			$this->client->failure( 'invalid_local_filter' );
+			$snapshot['products'] = $original;
+			return $snapshot;
+		}
+	}
+
+	/**
+	 * Refresh from an authorized caller, or the cron fallback.
+	 *
+	 * @param bool $manual Bypass freshness and backoff after authorization.
+	 * @return object
+	 */
+	public function refresh( $manual = false ) {
+		return $this->client->refresh( $manual );
+	}
+
+	/**
+	 * Resolve an identifier before constructing a read-only changelog route.
+	 *
+	 * @param string $identifier Requested product.
+	 * @return string
+	 */
+	public function changelog_endpoint( $identifier ): string {
+		$item = $this->find( $identifier );
+		return $item ? $this->client->endpoint( 'changelog', $item['product_id'] ) : '';
+	}
+
+	/**
+	 * Return read-only safe support diagnostics.
+	 *
+	 * @return array
+	 */
+	public function status(): array {
+		return $this->client->status();
 	}
 }

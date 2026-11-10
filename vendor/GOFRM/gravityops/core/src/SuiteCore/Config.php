@@ -17,26 +17,10 @@ class Config {
 	 * @var array<string,mixed>
 	 */
 	private array $defaults = [
-		'join_community_url'         => 'https://brightleafdigital.io/plugintomember',
-		'affiliate_url'              => 'https://brightleafdigital.io/affiliate/',
+		'release_service_base_url'   => 'https://brightleafdigital.io/wp-json/gravityops/v1',
 		'review_endpoint'            => 'https://brightleafdigital.io/wp-json/bld-freemius-backend/v1/get_review_link',
 		'survey_endpoint'            => 'https://brightleafdigital.io/wp-json/gf/v2/forms/31/submissions',
-		'coupon_codes'               => [
-			'integrate-asana-with-gravity-forms'          => 'GRAVITYASANA10GIFT',
-			'mass_email_notifications_for_gf'             => 'MASSEMAIL10GIFT',
-			'Recurring_Form_Submissions_For_Gravity_Form' => 'RECURSUB10GIFT',
-			'gravity_ops_global_variables'                => 'GLOBVAR10GIFT',
-			'kanban-view-for-gravity-view'                => 'KANBANVIEW10GIFT',
-			'gravityops-forum'                            => 'FORUM10GIFT',
-			'gravityops-charts'                           => 'CHARTS10GIFT',
-			'gravityops-multi-media'                      => 'MULTIMED10GIFT',
-			'gravityops-live-field-validation'            => 'LIVEVAL10GIFT',
-			'gravityops-multi-path-step'                  => 'MULTIPATH10GIFT',
-			'gravityops-workflow-step-runner'             => 'WORKFLOW10GIFT',
-			'gravityops-ai-feed-for-gravity-forms'        => 'AIFEED10GIFT',
-			'gravityops-search'                           => 'SEARCH10GIFT',
-			'gravityops-code-snippet-manager'             => 'SNIPPETS10GIFT',
-		],
+		'newsletter_signup_endpoint' => 'https://brightleafdigital.io/wp-json/gf/v2/forms/64/submissions',
 		'trustedlogin_api_key'       => 'd7818caaf4075548',
 		'trustedlogin_webhook_url'   => 'https://brightleafdigital.io/wp-json/trustedlogin/v1/webhook',
 		'trustedlogin_vendor'        => [],
@@ -52,6 +36,24 @@ class Config {
 		if ( empty( $state ) ) {
 			$state = $this->defaults;
 		}
+	}
+
+	/**
+	 * Get the locally trusted release-service root.
+	 *
+	 * @return string
+	 */
+	public function get_release_service_base_url() {
+		return $this->get_value( 'release_service_base_url', $this->defaults['release_service_base_url'] );
+	}
+
+	/**
+	 * Get the locally trusted newsletter submission endpoint.
+	 *
+	 * @return string
+	 */
+	public function get_newsletter_signup_endpoint() {
+		return $this->get_value( 'newsletter_signup_endpoint', $this->defaults['newsletter_signup_endpoint'] );
 	}
 
 	/**
@@ -71,21 +73,27 @@ class Config {
 	}
 
 	/**
-	 * Retrieves the URL for joining the community from the stored values or defaults.
+	 * Read the validated cached Join-community destination.
 	 *
-	 * @return string The community join URL as a string. Returns the default URL if no value is set.
+	 * @deprecated Use SuiteCatalog::suite() instead.
+	 *
+	 * @return string The cached destination, or an empty string.
 	 */
 	public function get_join_community_url() {
-		return (string) $this->get_value( 'join_community_url', $this->defaults['join_community_url'] );
+		$suite = SuiteCore::instance()->catalog()->suite();
+		return $suite['links']['join_community'] ?? '';
 	}
 
 	/**
-	 * Retrieves the affiliate URL from the stored values or defaults.
+	 * Read the validated cached affiliate destination.
 	 *
-	 * @return string The affiliate URL as a string. Defaults to an empty string if no value is found.
+	 * @deprecated Use SuiteCatalog::suite() instead.
+	 *
+	 * @return string The cached destination, or an empty string.
 	 */
 	public function get_affiliate_url() {
-		return (string) $this->get_value( 'affiliate_url', $this->defaults['affiliate_url'] );
+		$suite = SuiteCore::instance()->catalog()->suite();
+		return $suite['links']['affiliate'] ?? '';
 	}
 
 	/**
@@ -112,8 +120,13 @@ class Config {
 	 * @return array An array of coupon codes. Returns an empty array if no valid array is found.
 	 */
 	public function get_coupon_codes() {
-		$value = $this->get_value( 'coupon_codes', $this->defaults['coupon_codes'] );
-		return is_array( $value ) ? $value : [];
+		$codes = [];
+		foreach ( SuiteCore::instance()->catalog()->all() as $item ) {
+			if ( ! empty( $item['promotion']['enabled'] ) ) {
+				$codes[ $item['slug'] ] = $item['promotion']['code'];
+			}
+		}
+		return $codes;
 	}
 
 	/**

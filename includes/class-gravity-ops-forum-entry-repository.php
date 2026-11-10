@@ -151,7 +151,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 	 */
 	public function get_topic( $topic_id ) {
 		$entry = GFAPI::get_entry( $topic_id );
-		if ( is_wp_error( $entry ) ) {
+		if ( ! is_array( $entry ) || 'active' !== rgar( $entry, 'status' ) ) {
 			return null;
 		}
 
@@ -184,7 +184,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 	 */
 	public function get_post( $post_id ) {
 		$entry = GFAPI::get_entry( $post_id );
-		if ( is_wp_error( $entry ) ) {
+		if ( ! is_array( $entry ) || 'active' !== rgar( $entry, 'status' ) ) {
 			return null;
 		}
 

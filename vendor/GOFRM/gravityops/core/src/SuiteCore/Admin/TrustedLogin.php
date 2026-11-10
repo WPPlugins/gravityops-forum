@@ -3,6 +3,8 @@
 namespace GOFRM\GravityOps\Core\SuiteCore\Admin;
 
 use Exception;
+use GOFRM\GravityOps\Core\SuiteCore\Updates\FreemiusUpdateProvider;
+use Throwable;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 use GOFRM\TrustedLogin\Config;
 use GOFRM\TrustedLogin\Client;
@@ -68,22 +70,28 @@ class TrustedLogin {
 	/**
 	 * Returns the TrustedLogin configuration array.
 	 *
+	 * @throws Exception When validated vendor metadata is unavailable.
+	 *
 	 * @return array
 	 */
 	public function get_config() {
+		$suite = $this->core->catalog()->suite();
+		if ( empty( $suite['website_url'] ) || empty( $suite['links']['support'] ) || empty( $suite['support_email'] ) ) {
+			throw new Exception( 'Support access is unavailable until the product catalog is available.' );
+		}
 		$vendor_default = [
 			'namespace'    => self::ID,
 			'title'        => 'GravityOps',
-			'email'        => 'support@brightleafdigital.io',
-			'website'      => 'https://brightleafdigital.io',
-			'support_url'  => 'https://brightleafdigital.io/support/',
+			'email'        => $suite['support_email'],
+			'website'      => $suite['website_url'],
+			'support_url'  => $suite['links']['support'],
 			'display_name' => 'GravityOps Support',
 			'logo_url'     => $this->core->suite_menu()->get_icon(),
 		];
 
 		$api_key = $this->core->config()->get_trustedlogin_api_key();
 		$vendor  = $this->core->config()->get_trustedlogin_vendor();
-		$vendor  = is_array( $vendor ) ? array_merge( $vendor_default, $vendor ) : $vendor_default;
+		$vendor  = is_array( $vendor ) ? array_merge( $vendor_default, array_intersect_key( $vendor, array_flip( [ 'title', 'display_name', 'logo_url' ] ) ) ) : $vendor_default;
 
 		$config = [
 			'auth'            => [
@@ -125,45 +133,36 @@ class TrustedLogin {
 	 * @return string|null
 	 */
 	private function get_license_key() {
-		// Known Freemius instance getter functions for GravityOps plugins.
-		$fs_getters = [
-			'gvfgm_fs',   // Global Variables
-			'iawgf_fs',   // Integrate Asana
-			'menfgf_fs',  // Mass Email
-			'rfsgf_fs',   // Recurring Submissions
-			'kvfgv_fs',   // Kanban View
-			'gravityops_forum_fs', // Forum
-			'gocharts_fs',         // Charts
-			'gomm_fs',            // Multi Media
-			'golfv_fs',           // Live Field Validation
-            'gomps_fs',           // Multi Path Step
-			'gowsr_fs',           // Workflow Step Runner
-		];
-
-		foreach ( $fs_getters as $func ) {
-			if ( ! function_exists( $func ) ) {
-				continue;
-			}
-
-			$fs = $func();
-
-			if ( ! method_exists( $fs, 'is_registered' ) || ! $fs->is_registered() ) {
-				continue;
-			}
-
-			// Try to get the current license.
-			$license = method_exists( $fs, '_get_license' ) ? $fs->_get_license() : null;
-
-			// Fallback to available premium licenses if no current license is found.
-			if ( ! $license && method_exists( $fs, 'get_available_premium_licenses' ) ) {
-				$licenses = $fs->get_available_premium_licenses();
-				if ( ! empty( $licenses ) ) {
-					$license = reset( $licenses );
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$installed = get_plugins();
+		$provider  = new FreemiusUpdateProvider();
+		foreach ( $this->core->catalog()->all() as $product ) {
+			foreach ( $product['variants'] as $variant ) {
+				if ( 'premium' !== $variant['channel'] || 'freemius' !== $variant['update_provider'] ) {
+					continue;
 				}
-			}
-
-			if ( $license && ! empty( $license->secret_key ) ) {
-				return $license->secret_key;
+				$instance = $provider->instance( $variant['plugin_file'], $installed );
+				if ( ! $instance || ! method_exists( $instance, 'is_registered' ) ) {
+					continue;
+				}
+				try {
+					if ( ! $instance->is_registered() ) {
+						continue;
+					}
+					$license = method_exists( $instance, '_get_license' ) ? $instance->_get_license() : null;
+					if ( ! $license && method_exists( $instance, 'get_available_premium_licenses' ) ) {
+						$licenses = $instance->get_available_premium_licenses();
+						$license  = is_array( $licenses ) && $licenses ? reset( $licenses ) : null;
+					}
+					if ( is_object( $license ) && is_string( $license->secret_key ?? null ) && '' !== $license->secret_key ) {
+						return $license->secret_key;
+					}
+				} catch ( Throwable $error ) {
+					unset( $error );
+					// An unavailable local SDK must not break support access.
+				}
 			}
 		}
 
@@ -176,6 +175,10 @@ class TrustedLogin {
 	 * @return void
 	 */
 	public function render_support_screen() {
+		if ( null === $this->client ) {
+			echo '<div class="notice notice-error"><p>Support access is currently unavailable. Please refresh the catalog and try again.</p></div>';
+			return;
+		}
 		try {
 			$config_data = $this->get_config();
 			$tl_config   = new Config( $config_data );

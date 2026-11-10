@@ -1889,6 +1889,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $forum_profile_page_id = ( isset( $_POST['forum_profile_page_id'] ) ? absint( $_POST['forum_profile_page_id'] ) : 0 );
         $strict_pretty_urls = ( isset( $_POST['strict_pretty_urls'] ) ? '1' : '0' );
         $forum_title = sanitize_text_field( wp_unslash( $_POST['forum_title'] ?? 'Forum Hub' ) );
+        $hub_description = sanitize_textarea_field( wp_unslash( $_POST['hub_description'] ?? '' ) );
         $show_avatars = ( isset( $_POST['show_avatars'] ) ? '1' : '0' );
         $settings = [
             'forum_slug'            => $forum_slug,
@@ -1899,6 +1900,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             'forum_topic_page_id'   => $forum_topic_page_id,
             'forum_profile_page_id' => $forum_profile_page_id,
             'forum_title'           => $forum_title,
+            'hub_description'       => $hub_description,
             'show_avatars'          => $show_avatars,
         ];
         $this->update_plugin_settings( $settings );
@@ -2392,6 +2394,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @return bool|WP_Error
      */
     public function process_feed( $feed, $entry, $form ) {
+        if ( !is_array( $feed ) || !is_array( $entry ) || !is_array( $form ) ) {
+            return new WP_Error('invalid_feed_data', 'Invalid forum feed data.');
+        }
         return false;
     }
 
@@ -2520,9 +2525,21 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @return mixed
      */
     public function change_confirmation( $confirmation, $form, $entry ) {
-        $form_id = (int) $form['id'];
+        if ( !is_array( $form ) || !is_array( $entry ) ) {
+            return $confirmation;
+        }
+        $form_id = (int) rgar( $form, 'id' );
         $processed_form_type = $this->get_processed_form_type_for_confirmation( $form_id );
-        $assignment = ( $processed_form_type ? $this->get_form_assignment_by_id( $form_id, $processed_form_type ) : $this->get_form_assignment_by_id( $form_id ) );
+        $assignment = null;
+        foreach ( $this->processing_results as $result ) {
+            if ( (int) rgar( $result, 'form_id' ) === $form_id && rgar( $result, 'action_type' ) === $processed_form_type && is_array( rgar( $result, 'assignment' ) ) ) {
+                $assignment = rgar( $result, 'assignment' );
+                break;
+            }
+        }
+        if ( !$assignment ) {
+            $assignment = $this->get_form_assignment_by_id( $form_id, $processed_form_type );
+        }
         if ( !$assignment ) {
             return $confirmation;
         }

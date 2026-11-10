@@ -31,3 +31,9 @@ If you have disabled **Enable Custom Rewrite Rules**, the forum is only accessib
 
 -   **Check**: Ensure you have placed the `[gofrm_index]` shortcode on at least one published page.
 -   **Check**: Verify that the plugin has correctly auto-discovered your forum pages in the **Advanced Page Mapping** section of the Configuration tab.
+
+## Missing or restricted content
+
+With custom rewrite rules enabled, missing forums or topics, topics requested under the wrong forum, and forums the visitor cannot view return HTTP 404 before the theme renders. Trashed and spam topics and replies are not displayed. Embedded shortcodes retain their containing page’s HTTP status and show their usual message or login form.
+
+Forum routes use their own query context rather than the blog index. The profile/login route has its own title, is not indexed, and is not cached. Legacy `?gofrm_profile=` navigation links redirect permanently to the pretty profile URL for GET and HEAD requests; form POSTs are not redirected before processing.

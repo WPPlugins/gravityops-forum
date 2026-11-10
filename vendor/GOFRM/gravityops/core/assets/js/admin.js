@@ -1,7 +1,7 @@
 (function () {
 	const recentlyModifiedSlugs = new Set();
+	const inFlightSlugs = new Set();
 	let backgroundRefreshXhr = null;
-	let backgroundRefreshInterrupted = false;
 
 	function qs(s, c) {
 		return (c || document).querySelector(s);
@@ -78,6 +78,10 @@
 			{
 				action,
 				nonce: cfg.nonce || '',
+				gops_filter:
+					new URLSearchParams(window.location.search).get(
+						'gops_filter'
+					) || 'all',
 			},
 			data || {}
 		);
@@ -417,13 +421,109 @@
 			});
 	}
 
-	function replaceTileHtml(slug, html) {
+	function upsertTileHtml(slug, html) {
 		if (!slug || !html) {
 			return;
 		}
-		const tile = qs('.gops-tile[data-gops-tile="' + slug + '"]');
-		if (tile) {
-			tile.outerHTML = html;
+
+		const template = document.createElement('template');
+		template.innerHTML = html;
+		const tile = template.content.firstElementChild;
+		if (!tile || tile.dataset.gopsTile !== slug) {
+			return;
+		}
+		const existing = qsa('[data-gops-tile]').find(function (candidate) {
+			return candidate.dataset.gopsTile === slug;
+		});
+		const category = tile.dataset.gopsCategory;
+		const group = qsa('[data-gops-category-group]').find(function (item) {
+			return item.dataset.gopsCategoryGroup === category;
+		});
+		const grid = group ? qs('.gops-grid', group) : qs('.gops-grid');
+		if (existing) {
+			existing.replaceWith(tile);
+		} else if (grid) {
+			grid.appendChild(tile);
+		}
+	}
+
+	function reconcileTiles(data) {
+		const wrapper = qs('.gops-catalog-groups');
+		if (wrapper && data.categories) {
+			data.categories.forEach(function (category) {
+				let group = qsa('[data-gops-category-group]', wrapper).find(
+					function (item) {
+						return item.dataset.gopsCategoryGroup === category.id;
+					}
+				);
+				if (!group) {
+					group = document.createElement('section');
+					group.className = 'gops-catalog-group';
+					group.dataset.gopsCategoryGroup = category.id;
+					const title = document.createElement('h2');
+					title.className = 'gops-catalog-group__title';
+					const grid = document.createElement('div');
+					grid.className = 'gops-grid';
+					group.append(title, grid);
+				}
+				qs('.gops-catalog-group__title', group).textContent =
+					category.label;
+				wrapper.appendChild(group);
+			});
+		}
+		const order = data.ordered_slugs || Object.keys(data.tiles || {});
+		order.forEach(function (slug) {
+			if (recentlyModifiedSlugs.has(slug) || inFlightSlugs.has(slug)) {
+				return;
+			}
+			if (data.tiles && data.tiles[slug]) {
+				upsertTileHtml(slug, data.tiles[slug]);
+			}
+			const tile = qsa('[data-gops-tile]').find(function (item) {
+				return item.dataset.gopsTile === slug;
+			});
+			if (!tile) {
+				return;
+			}
+			const group = qsa('[data-gops-category-group]').find(
+				function (item) {
+					return (
+						item.dataset.gopsCategoryGroup ===
+						tile.dataset.gopsCategory
+					);
+				}
+			);
+			if (group) {
+				qs('.gops-grid', group).appendChild(tile);
+			}
+			if (data.visible_slugs) {
+				tile.hidden = !data.visible_slugs.includes(slug);
+			}
+		});
+		if (data.fresh_catalog && data.ordered_slugs) {
+			qsa('[data-gops-tile]').forEach(function (tile) {
+				const slug = tile.dataset.gopsTile;
+				if (
+					!order.includes(slug) &&
+					!recentlyModifiedSlugs.has(slug) &&
+					!inFlightSlugs.has(slug)
+				) {
+					tile.remove();
+				}
+			});
+		}
+		qsa('[data-gops-category-group]').forEach(function (group) {
+			group.hidden = !qsa('[data-gops-tile]', group).some(
+				function (tile) {
+					return !tile.hidden;
+				}
+			);
+		});
+		const empty = qs('[data-gops-empty]');
+		if (empty) {
+			empty.hidden = qsa('[data-gops-tile]').some(function (tile) {
+				return !tile.hidden;
+			});
 		}
 	}
 
@@ -660,10 +760,10 @@
 		const state = tile.getAttribute('data-gops-state');
 		const marketing = tile.getAttribute('data-gops-marketing-url') || '';
 		if (state === 'not-installed') {
-			// Open pricing in new tab
-			const url = marketing ? marketing + '#pricing' : '#';
+			// Open the canonical Learn More destination in a new tab
+			const url = marketing || '';
 			if (url && url !== '#') {
-				window.open(url, '_blank', 'noopener');
+				window.open(url, '_blank', 'noopener,noreferrer');
 			}
 			return;
 		}
@@ -688,7 +788,7 @@
 
 		const link = tile.querySelector('.gops-tile__link');
 		if (link && link.href) {
-			window.location.href = link.href;
+			window.open(link.href, '_blank', 'noopener,noreferrer');
 		}
 	});
 
@@ -706,6 +806,32 @@
 
 		e.preventDefault();
 		e.stopPropagation();
+
+		if (action === 'refresh-catalog') {
+			setButtonLoading(btn, true);
+			ajaxRequest('gops_check_suite_updates', { manual: '1' })
+				.done(function (response) {
+					applyRefreshResponse(response);
+					if (
+						!response ||
+						!response.success ||
+						!response.data ||
+						!response.data.fresh_catalog
+					) {
+						showNotice(
+							'warning',
+							'The catalog could not be refreshed. Please try again later.'
+						);
+					}
+				})
+				.fail(function () {
+					showNotice('error', 'The catalog could not be refreshed.');
+				})
+				.always(function () {
+					setButtonLoading(btn, false);
+				});
+			return;
+		}
 
 		const slug = btn.getAttribute('data-gops-slug') || '';
 		const pluginFile = btn.getAttribute('data-gops-plugin-file') || '';
@@ -743,6 +869,16 @@
 			return;
 		}
 
+		const actionSlugs =
+			action === 'update-all'
+				? qsa('[data-gops-tile]').map(function (tile) {
+						return tile.dataset.gopsTile;
+					})
+				: [slug];
+		actionSlugs.forEach(function (item) {
+			inFlightSlugs.add(item);
+		});
+
 		let request = null;
 		if (action === 'update') {
 			request = ajaxRequest('gops_update_plugin', {
@@ -760,6 +896,9 @@
 		}
 
 		if (!request) {
+			actionSlugs.forEach(function (item) {
+				inFlightSlugs.delete(item);
+			});
 			return;
 		}
 
@@ -768,7 +907,6 @@
 		if (backgroundRefreshXhr) {
 			backgroundRefreshXhr.abort();
 			backgroundRefreshXhr = null;
-			backgroundRefreshInterrupted = true;
 		}
 
 		setButtonLoading(btn, true);
@@ -778,12 +916,12 @@
 				if (resp && resp.success) {
 					const data = resp.data || {};
 					if (data.tile_html && data.slug) {
-						replaceTileHtml(data.slug, data.tile_html);
+						upsertTileHtml(data.slug, data.tile_html);
 						recentlyModifiedSlugs.add(data.slug);
 					}
 					if (data.tiles) {
 						Object.keys(data.tiles).forEach(function (tileSlug) {
-							replaceTileHtml(tileSlug, data.tiles[tileSlug]);
+							upsertTileHtml(tileSlug, data.tiles[tileSlug]);
 							recentlyModifiedSlugs.add(tileSlug);
 						});
 					}
@@ -826,9 +964,11 @@
 				showNotice('error', msg);
 			})
 			.always(function () {
+				actionSlugs.forEach(function (item) {
+					inFlightSlugs.delete(item);
+				});
 				setButtonLoading(btn, false);
-				if (backgroundRefreshInterrupted) {
-					backgroundRefreshInterrupted = false;
+				if (inFlightSlugs.size === 0) {
 					triggerBackgroundRefresh();
 				}
 			});
@@ -975,6 +1115,8 @@
 			const isActive = pageParam.endsWith('-' + t.id);
 			a.className = 'gops-tab' + (isActive ? ' is-active' : '');
 			a.href = t.url || t.href;
+			a.target = '_blank';
+			a.rel = 'noopener noreferrer';
 			a.textContent = t.label;
 			nav.appendChild(a);
 		});
@@ -1010,26 +1152,28 @@
 			styleFreemius();
 			moveNotices();
 			restoreDocsFromHash();
-			applyFreePluginExternalTabTargets();
 			triggerBackgroundRefresh();
 		});
 	} else {
 		styleFreemius();
 		moveNotices();
 		restoreDocsFromHash();
-		applyFreePluginExternalTabTargets();
 		triggerBackgroundRefresh();
 	}
 
 	function applyRefreshResponse(resp) {
+		if (!qs('.gops-admin[data-gops-refresh="1"]')) {
+			return;
+		}
 		if (resp && resp.success && resp.data) {
 			const data = resp.data;
-			if (data.tiles) {
-				Object.keys(data.tiles).forEach(function (slug) {
-					if (!recentlyModifiedSlugs.has(slug)) {
-						replaceTileHtml(slug, data.tiles[slug]);
-					}
-				});
+			if (data.catalog_status && data.catalog_status.state === 'absent') {
+				return;
+			}
+			reconcileTiles(data);
+			const notice = qs('[data-gops-catalog-notice]');
+			if (notice && data.fresh_catalog) {
+				notice.remove();
 			}
 			if (typeof data.updates_count === 'number') {
 				updateUpdatesCount(data.updates_count, data.updatable_count);
@@ -1050,20 +1194,9 @@
 		if (loader) {
 			loader.style.display = 'block';
 		}
-		const tiles = qsa('.gops-tile');
-		const items = tiles.map(function (tile) {
-			const slug = tile.dataset.gopsTile;
-			const versionEl = qs('.gops-tile__version', tile);
-			const version = versionEl
-				? versionEl.textContent.replace('v', '').trim()
-				: '0';
-			return { slug, version };
-		});
-
-		// Step 1: BrightLeaf API check (fast — uses cached WP transient for active plugins).
-		backgroundRefreshXhr = ajaxRequest('gops_check_suite_updates', {
-			items: JSON.stringify(items),
-		})
+		recentlyModifiedSlugs.clear();
+		// Reconcile the catalog before refreshing local package providers.
+		backgroundRefreshXhr = ajaxRequest('gops_check_suite_updates')
 			.done(applyRefreshResponse)
 			.always(function (_data, status) {
 				backgroundRefreshXhr = null;
@@ -1073,8 +1206,7 @@
 					}
 					return;
 				}
-				// Step 2: Freemius + WP.org refresh (slow — fires after step 1 so step 1
-				// results are already visible and this can be aborted by user actions).
+				// Refresh package providers against the accepted catalog.
 				backgroundRefreshXhr = ajaxRequest('gops_refresh_updates')
 					.done(applyRefreshResponse)
 					.always(function () {
@@ -1085,43 +1217,127 @@
 					});
 			});
 	}
-	function applyFreePluginExternalTabTargets() {
-		try {
-			const anchors = qsa('.gops-tabs a');
-
-			anchors.forEach(function (a) {
-				const href = a.getAttribute('href') || '';
-				if (!href) {
-					return;
-				}
-				let url;
-				try {
-					url = new URL(href, window.location.href);
-				} catch (e) {
-					return;
-				}
-
-				// New-tab ONLY when link resolves to https://brightleafdigital.io/affiliate/ (any query/hash allowed).
-				const isBrightleafOrigin =
-					url.origin === 'https://brightleafdigital.io';
-				const p = (url.pathname || '').toLowerCase();
-				const isAffiliatePath =
-					p === '/affiliate' || p.startsWith('/affiliate/');
-				const isExternalAffiliate =
-					isBrightleafOrigin && isAffiliatePath;
-
-				if (isExternalAffiliate) {
-					a.setAttribute('target', '_blank');
-					a.setAttribute('rel', 'noopener');
-				} else {
-					// Everything else inside the tabs stays in the same tab (including Freemius -affiliation admin pages).
-					a.removeAttribute('target');
-					a.removeAttribute('rel');
-				}
-			});
-		} catch (e) {
-			// no-op
-		}
-	}
 	jQuery(document).on('wp-notice-added', moveNotices);
 })();
+
+document.addEventListener('click', function (event) {
+	const button = event.target.closest('.gops-campaign-dismiss');
+	if (!button || button.disabled) {
+		return;
+	}
+	const notice = button.closest('[data-gops-campaign]');
+	const root = button.closest('.gops-admin');
+	if (!notice || !root || !root.dataset.gopsAjax) {
+		return;
+	}
+	const payload = {
+		action: 'gops_dismiss_campaign',
+		nonce: root.dataset.gopsNonce,
+		slug: notice.dataset.gopsCampaignSlug,
+		campaign: notice.dataset.gopsCampaign,
+	};
+	const url = root.dataset.gopsAjax;
+	const status = notice.querySelector('.gops-campaign-status');
+	const showError = function (message) {
+		status.textContent = message;
+		status.hidden = false;
+	};
+	status.hidden = true;
+	button.disabled = true;
+	jQuery
+		.post(url, payload)
+		.done(function (response) {
+			if (response && response.success) {
+				notice.remove();
+			} else {
+				showError('Could not save dismissal. Please try again.');
+			}
+		})
+		.fail(function () {
+			showError('Could not save dismissal. Please try again.');
+		})
+		.always(function () {
+			button.disabled = false;
+		});
+});
+
+// Also expire notices on a settings page left open across the campaign boundary.
+(function () {
+	let expiryTimer;
+	const scheduleExpiry = function () {
+		window.clearTimeout(expiryTimer);
+		let delay = Infinity;
+		document
+			.querySelectorAll('[data-gops-campaign-end]')
+			.forEach(function (notice) {
+				const remaining =
+					Date.parse(notice.dataset.gopsCampaignEnd) - Date.now();
+				if (!Number.isFinite(remaining) || remaining <= 0) {
+					notice.remove();
+				} else {
+					delay = Math.min(delay, remaining);
+				}
+			});
+		if (Number.isFinite(delay)) {
+			expiryTimer = window.setTimeout(
+				scheduleExpiry,
+				Math.min(delay, 2147483647)
+			);
+		}
+	};
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', scheduleExpiry);
+	} else {
+		scheduleExpiry();
+	}
+	document.addEventListener('visibilitychange', function () {
+		if (!document.hidden) {
+			scheduleExpiry();
+		}
+	});
+})();
+
+document.addEventListener('click', function (event) {
+	const button = event.target.closest('.gops-newsletter-dismiss');
+	if (!button || button.disabled) {
+		return;
+	}
+	const panel = button.closest('[data-gops-newsletter]');
+	const root = button.closest('.gops-admin');
+	if (!panel || !root) {
+		return;
+	}
+	const payload = {
+		action: 'gops_dismiss_newsletter',
+		nonce: root.dataset.gopsNonce,
+		slug: panel.dataset.gopsNewsletterSlug,
+	};
+	const url = root.dataset.gopsAjax;
+	if (!url) {
+		return;
+	}
+	button.disabled = true;
+	jQuery
+		.post(url, payload)
+		.done(function (response) {
+			if (response && response.success) {
+				panel.remove();
+			}
+		})
+		.always(function () {
+			button.disabled = false;
+		});
+});
+
+document.addEventListener(
+	'error',
+	function (event) {
+		const image = event.target;
+		if (image && image.dataset && image.dataset.gopsIconFallback) {
+			const fallback = image.dataset.gopsIconFallback;
+			delete image.dataset.gopsIconFallback;
+			image.src = fallback;
+		}
+	},
+	true
+);

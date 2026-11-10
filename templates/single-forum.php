@@ -45,10 +45,8 @@ $forum = $forum ?? [];
 $total_topics = $total_topics ?? 0;
 $addon = Gravity_Ops_Forum_Addon::get_instance();
 $addon->render_notices();
-// Not found → send proper 404 header to avoid soft 404s.
+// The router sends the status before output; shortcodes retain the page response.
 if ( empty( $forum ) ) {
-    status_header( 404 );
-    nocache_headers();
     echo '<p>Forum not found.</p>';
     if ( !$is_shortcode ) {
         echo '</main></div>';
@@ -60,11 +58,9 @@ if ( empty( $forum ) ) {
 }
 if ( !gravityops_forum_can( 'view', (int) $forum['id'] ) ) {
     if ( !is_user_logged_in() ) {
-        status_header( 401 );
         $forum_id = (int) $forum['id'];
         include GRAVITYOPS_FORUM_PATH . 'templates/account-block.php';
     } else {
-        status_header( 403 );
         echo '<p>You do not have permission to view this forum.</p>';
     }
     if ( !$is_shortcode ) {

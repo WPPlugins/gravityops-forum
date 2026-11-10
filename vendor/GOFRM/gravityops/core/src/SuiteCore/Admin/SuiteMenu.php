@@ -6,6 +6,9 @@ use Automatic_Upgrader_Skin;
 use GFCommon;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 use Plugin_Upgrader;
+use Throwable;
+use GOFRM\GravityOps\Core\SuiteCore\Updates\FreemiusUpdateProvider;
+use GOFRM\GravityOps\Core\SuiteCore\Updates\UpdateProviderRegistry;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
@@ -67,13 +70,6 @@ class SuiteMenu {
     private string $parent_capability = '';
 
     /**
-     * Cached plugin state by file.
-     *
-     * @var array<string,array{0:bool,1:bool,2:string,3:bool,4:string}>
-     */
-    private array $state_cache = [];
-
-    /**
      * Constructor for initializing the class with required dependencies.
      *
      * This method sets up the necessary dependency for the object by injecting the SuiteCore instance.
@@ -84,7 +80,6 @@ class SuiteMenu {
      */
     public function __construct( SuiteCore $core ) {
         $this->core = $core;
-        $this->register_ajax_handlers();
     }
 
     /**
@@ -113,16 +108,17 @@ class SuiteMenu {
         $version      = ! empty( $item['version'] ) ? $item['version'] : '';
 
         // Determine tile URL/target by state.
-        $tile_target    = '';
         $has_shell_page = false;
         if ( ! $is_installed ) {
-            $tile_url    = ! empty( $item['marketing_url'] ) ? $item['marketing_url'] . '#pricing' : '#';
-            $tile_target = '_blank';
+            $tile_url = $item['marketing_url'] ?? '';
         } elseif ( $is_active ) {
             $has_shell_page = $this->core->shell()->has_page( $slug );
-            $tile_url       = admin_url( 'admin.php?page=' . $slug . '&src=gops-dashboard' );
+            $admin_path     = $item['admin_path'] ?? '';
+            $admin_path     = is_string( $admin_path ) && preg_match( '/^(admin|tools|options-general)\.php\?page=[a-z0-9_-]{1,100}$/D', $admin_path ) ? $admin_path : 'admin.php?page=' . $slug;
+            $tile_url       = admin_url( $admin_path );
+            $has_shell_page = $has_shell_page || ! empty( $item['admin_path'] );
         } else {
-            $tile_url = '#';
+            $tile_url = '';
         }
 
         $tile_url      = esc_url( $tile_url );
@@ -139,18 +135,27 @@ class SuiteMenu {
             : ( $item['plugin_file_action'] ?? '' );
         $changelog_file = $item['plugin_file_active'] ?: ( $item['plugin_file_action'] ?? '' );
         ?>
-        <div class="gops-tile" data-gops-tile="<?php echo esc_attr( $slug ); ?>" data-gops-state="<?php echo esc_attr( $state ); ?>" data-gops-marketing-url="<?php echo esc_attr( $item['marketing_url'] ?? '' ); ?>" data-gops-needs-upgrade="<?php echo $needs_upgrade ? '1' : '0'; ?>" data-gops-plugin-name="<?php echo esc_attr( $plugin_name ); ?>">
+        <div class="gops-tile" data-gops-tile="<?php echo esc_attr( $slug ); ?>" data-gops-state="<?php echo esc_attr( $state ); ?>" data-gops-marketing-url="<?php echo esc_attr( $item['marketing_url'] ?? '' ); ?>" data-gops-needs-upgrade="<?php echo $needs_upgrade ? '1' : '0'; ?>" data-gops-plugin-name="<?php echo esc_attr( $plugin_name ); ?>" data-gops-category="<?php echo esc_attr( $item['category'] ?? '' ); ?>">
             <div class="gops-tile__head">
                 <?php if ( $icon_url ) : ?>
-                    <img class="gops-tile__iconimg" width="48" height="48" src="<?php echo esc_url( $icon_url ); ?>" alt=""/>
+                    <img class="gops-tile__iconimg" width="48" height="48" src="<?php echo esc_url( $icon_url ); ?>" data-gops-icon-fallback="<?php echo esc_url( $this->get_icon() ); ?>" alt=""/>
                 <?php else : ?>
                     <div class="gops-tile__icon" aria-hidden="true"><?php echo isset( $item['icon_html'] ) ? wp_kses_post( $item['icon_html'] ) : '🔧'; ?></div>
                 <?php endif; ?>
-                <h3 class="gops-tile__title"><a class="gops-tile__link" <?php echo $tile_target ? 'target="' . esc_attr( $tile_target ) . '" rel="noopener"' : ''; ?> href="<?php echo esc_url( $tile_url ); ?>"><?php echo esc_html( $plugin_name ); ?></a></h3>
+                <h3 class="gops-tile__title">
+                    <?php if ( $tile_url ) : ?>
+                        <a class="gops-tile__link" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $tile_url ); ?>"><?php echo esc_html( $plugin_name ); ?></a>
+                    <?php else : ?>
+                        <span class="gops-tile__link"><?php echo esc_html( $plugin_name ); ?></span>
+                    <?php endif; ?>
+                </h3>
             </div>
             <p class="gops-tile__desc"><?php echo esc_html( $item['description'] ); ?></p>
             <?php echo wp_kses_post( $this->core->shell()->maybe_render_dashboard_coupon( '', $item ) ); ?>
             <div class="gops-tile__meta">
+                <?php if ( 'retired' === ( $item['status'] ?? '' ) ) : ?>
+                    <span class="gops-badge">Retired</span>
+                <?php endif; ?>
                 <?php if ( ! empty( $item['uses_free'] ) ) : ?>
                     <span class="gops-badge">Free</span>
                 <?php endif; ?>
@@ -168,7 +173,9 @@ class SuiteMenu {
                         <?php echo $is_active ? 'Active' : ( $is_installed ? 'Inactive' : 'Not Installed' ); ?>
                     </span>
 
-                    <?php if ( $is_installed ) : ?>
+                    <?php if ( 'coming-soon' === ( $item['status'] ?? '' ) ) : ?>
+                        <span class="gops-badge">Coming soon</span>
+                    <?php elseif ( $is_installed ) : ?>
                         <?php if ( $has_update && current_user_can( 'update_plugins' ) && ! empty( $update_file ) ) : ?>
                             <?php if ( ! empty( $item['update_requires_license'] ) ) : ?>
                                 <span class="gops-update-notice">Upgrade your plan or renew your license to install this update.</span>
@@ -185,15 +192,17 @@ class SuiteMenu {
                             <button class="button<?php echo $is_active ? '' : ' button-primary'; ?> gops-action-button" type="button" data-gops-action="<?php echo esc_attr( $toggle_action ); ?>" data-gops-plugin-file="<?php echo esc_attr( $toggle_file ); ?>" data-gops-slug="<?php echo esc_attr( $slug ); ?>"><?php echo $is_active ? 'Deactivate' : 'Activate'; ?></button>
                         <?php endif; ?>
                     <?php else : ?>
-                        <?php if ( ! empty( $item['is_free'] ) ) : ?>
-                            <a class="button button-primary" target="_blank" rel="noopener" href="<?php echo esc_url( $item['marketing_url'] ); ?>">Download Now</a>
-                        <?php else : ?>
-                            <a class="button button-primary" target="_blank" rel="noopener" href="<?php echo esc_url( ( $item['marketing_url'] ?? '' ) . '#pricing' ); ?>">Buy</a>
+                        <?php if ( ! empty( $item['is_free'] ) && ! empty( $item['download_url'] ) ) : ?>
+                            <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['download_url'] ); ?>">Download Now</a>
+                        <?php elseif ( ! empty( $item['purchase_url'] ) ) : ?>
+                            <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['purchase_url'] ); ?>">Buy</a>
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>
 
-                <a class="gops-link gops-tile__learn-more" target="_blank" rel="noopener" href="<?php echo esc_url( $item['marketing_url'] ); ?>">Learn More →</a>
+                <?php if ( ! empty( $item['marketing_url'] ) ) : ?>
+                <a class="gops-link gops-tile__learn-more" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['marketing_url'] ); ?>">Learn More →</a>
+                <?php endif; ?>
             </div>
         </div>
         <?php
@@ -348,26 +357,15 @@ class SuiteMenu {
             array_filter(
                 $items,
                 function ( $item ) use ( $filter ) {
-                    switch ( $filter ) {
-                        case 'updates':
-                            return ! empty( $item['has_update'] );
-                        case 'active':
-                            return ! empty( $item['is_active'] );
-                        case 'installed':
-                            // Show installed but NOT active only (per spec)
-                            return ! empty( $item['is_installed'] ) && empty( $item['is_active'] );
-                        case 'not-installed':
-                            return empty( $item['is_installed'] );
-                        case 'all':
-                        default:
-                            return true;
-                    }
+                    return $this->matches_filter( $item, $filter );
                 }
             )
         );
 
-        $base_url = menu_page_url( 'gravity_ops', false );
-        $filters  = [
+        $suite          = $this->core->catalog()->suite();
+        $catalog_status = $this->core->catalog()->status();
+        $base_url       = menu_page_url( 'gravity_ops', false );
+        $filters        = [
             'all'           => 'All',
             'updates'       => 'Updates',
             'active'        => 'Activated',
@@ -388,12 +386,20 @@ class SuiteMenu {
                         </div>
                     </div>
                     <div class="gops-header__right">
-                        <a class="button button-primary" target="_blank" rel="noopener" href="<?php echo esc_url( $this->core->config()->get_join_community_url() ); ?>">Join Community</a>
+                        <?php if ( ! empty( $suite['links']['join_community'] ) ) : ?>
+                            <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $suite['links']['join_community'] ); ?>">Join Community</a>
+                        <?php endif; ?>
                     </div>
                 </header>
                 <div class="gops-header-loader" style="display:none;"><span class="gops-spinner"></span> Checking for updates...</div>
             </div>
             <div class="gops-notices" aria-live="polite"></div>
+            <?php if ( 'fresh' !== $catalog_status['state'] && ( current_user_can( 'manage_options' ) || current_user_can( 'activate_plugins' ) || current_user_can( 'update_plugins' ) ) ) : ?>
+                <div class="notice notice-warning is-dismissible" data-gops-catalog-notice>
+                    <p><?php echo 'absent' === $catalog_status['state'] ? 'The product catalog is unavailable. Your plugin settings remain available.' : 'Showing the last available product catalog.'; ?>
+                    <button class="button" type="button" data-gops-action="refresh-catalog">Retry catalog refresh</button></p>
+                </div>
+            <?php endif; ?>
 
             <nav class="gops-tabs">
                 <?php
@@ -421,22 +427,28 @@ class SuiteMenu {
                 </div>
             <?php endif; ?>
 
-            <?php if ( empty( $filtered ) ) : ?>
-                <section class="gops-content">
-                    <div class="gops-card">
-                        <?php if ( in_array( $filter, [ 'installed', 'not-installed' ], true ) ) : ?>
-                            <p>No plugins match this filter. Try switching to <a class="gops-link" href="<?php echo esc_url( add_query_arg( 'gops_filter', 'all', $base_url ) ); ?>">All</a>.</p>
-                        <?php else : ?>
-                            <p>No plugins to display.</p>
-                        <?php endif; ?>
-                    </div>
-                </section>
-            <?php endif; ?>
-
-            <div class="gops-grid">
-                    <?php foreach ( $filtered as $item ) : ?>
-                        <?php echo $this->build_tile_html( $item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-                    <?php endforeach; ?>
+            <section class="gops-content" data-gops-empty<?php echo $filtered ? ' hidden' : ''; ?>>
+                <div class="gops-card"><p>No plugins match this filter.</p></div>
+            </section>
+            <div class="gops-catalog-groups">
+                <?php foreach ( $suite['categories'] ?? [] as $category ) : ?>
+                    <?php
+                    $group = array_filter(
+                        $filtered,
+                        static function ( $item ) use ( $category ) {
+							return $item['category'] === $category['id'];
+						}
+                        );
+					?>
+                    <section class="gops-catalog-group" data-gops-category-group="<?php echo esc_attr( $category['id'] ); ?>"<?php echo $group ? '' : ' hidden'; ?>>
+                        <h2 class="gops-catalog-group__title"><?php echo esc_html( $category['label'] ); ?></h2>
+                        <div class="gops-grid">
+                            <?php foreach ( $group as $item ) : ?>
+                                <?php echo $this->build_tile_html( $item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Generated by the escaped tile renderer. ?>
+                            <?php endforeach; ?>
+                        </div>
+                    </section>
+                <?php endforeach; ?>
             </div>
             <div class="gops-modal" id="gops-changelog-modal" aria-hidden="true" style="display:none;">
                 <div class="gops-modal__backdrop" data-gops-modal-close></div>
@@ -449,7 +461,7 @@ class SuiteMenu {
                         <div class="gops-modal__content"></div>
                     </div>
                     <div class="gops-modal__footer">
-                        <a class="gops-link gops-modal__full-link" target="_blank" rel="noopener" href="#">Full changelog -&gt;</a>
+                        <a class="gops-link gops-modal__full-link" target="_blank" rel="noopener noreferrer" href="#">Full changelog -&gt;</a>
                     </div>
                 </div>
             </div>
@@ -476,70 +488,7 @@ class SuiteMenu {
      * @return string Icon URL or empty string if none found.
      */
     public function resolve_plugin_icon_url( $item ) {
-        if ( ! empty( $item['icon_url'] ) ) {
-            return (string) $item['icon_url'];
-        }
-
-        if ( ! empty( $item['icon_filename'] ) ) {
-            $base = $this->core->assets_base_url();
-            if ( $base ) {
-                return trailingslashit( $base ) . 'images/' . $item['icon_filename'];
-            }
-        }
-
-        $files_to_check = [];
-        if ( ! empty( $item['premium_file'] ) ) {
-            $files_to_check[] = (string) $item['premium_file'];
-        }
-        if ( ! empty( $item['free_file'] ) ) {
-            $files_to_check[] = (string) $item['free_file'];
-        }
-
-        $files_to_check = array_unique( $files_to_check );
-
-        foreach ( $files_to_check as $plugin_rel_file ) {
-            $plugin_main = WP_PLUGIN_DIR . '/' . $plugin_rel_file;
-            if ( ! file_exists( $plugin_main ) ) {
-                continue;
-            }
-
-            // Base plugin URL for building asset URLs.
-            $base_url = plugins_url( '', $plugin_main );
-            $base_dir = dirname( $plugin_main );
-
-            $candidates = [
-                'assets/icon.svg',
-                'assets/icon.png',
-                'assets/images/icon.svg',
-                'assets/images/icon.png',
-                'includes/images/icon.svg',
-                'includes/images/icon.png',
-                'assets/img/icon.svg',
-                'assets/img/icon.png',
-            ];
-            foreach ( $candidates as $rel ) {
-                $path = $base_dir . '/' . $rel;
-                if ( file_exists( $path ) ) {
-                    return $base_url . '/' . $rel;
-                }
-            }
-
-            // Wildcard: first match like assets/img/*-icon.svg|png
-            $wild_dirs = [ 'assets/img', 'assets/images' ];
-            foreach ( $wild_dirs as $wd ) {
-                $dir = $base_dir . '/' . $wd;
-                if ( is_dir( $dir ) ) {
-                    $matches = array_merge( glob( $dir . '/*-icon.svg' ) ?: [], glob( $dir . '/*-icon.png' ) ?: [] );
-                    if ( ! empty( $matches ) ) {
-                        // Return the first match
-                        $first = $matches[0];
-                        return $base_url . '/' . $wd . '/' . basename( $first );
-                    }
-                }
-            }
-        }
-
-        return '';
+        return is_array( $item ) && ! empty( $item['icon_url'] ) ? $item['icon_url'] : $this->get_icon();
     }
 
     /**
@@ -548,15 +497,14 @@ class SuiteMenu {
      * @param array $items Catalog items.
      * @param array $installed_plugins Installed plugins data.
      * @param array $update_response Update transient response data.
-     * @param array $snippet_results Optional latest version data from snippet.
      *
      * @return array{0:array,1:int}
      */
-    private function hydrate_items_with_state( array $items, array $installed_plugins, array $update_response, array $snippet_results = [] ): array {
+    private function hydrate_items_with_state( array $items, array $installed_plugins, array $update_response ): array {
         $updates_count   = 0;
         $updatable_count = 0;
         foreach ( $items as $key => $item ) {
-            $items[ $key ] = $this->apply_plugin_state( $item, $installed_plugins, $update_response, $updates_count, $snippet_results );
+            $items[ $key ] = $this->apply_plugin_state( $item, $installed_plugins, $update_response, $updates_count );
             $upgrade_url   = $this->get_update_upgrade_url( $item, $items[ $key ]['update_file'] ?? '' );
 
             $items[ $key ]['update_requires_license'] = '' !== $upgrade_url;
@@ -585,36 +533,36 @@ class SuiteMenu {
             return '';
         }
 
-        $helper = $item['freemius_helper'] ?? '';
-        if ( ! is_callable( $helper ) ) {
-            return '';
-        }
-
-        $fs = call_user_func( $helper );
+        $fs = ( new FreemiusUpdateProvider() )->instance( $plugin_file, get_plugins() );
         if ( ! is_object( $fs ) || ! method_exists( $fs, 'has_any_active_valid_license' ) || ! method_exists( $fs, 'is_trial' ) ) {
             return '';
         }
 
-        if ( $fs->has_any_active_valid_license() ) {
-            return '';
-        }
-
-        // Match the SDK's premium download eligibility, including paid-plan trials.
-        if ( $fs->is_trial() && method_exists( $fs, 'get_trial_plan' ) ) {
-            $trial_plan = $fs->get_trial_plan();
-            if ( is_object( $trial_plan ) && method_exists( $trial_plan, 'is_free' ) && ! $trial_plan->is_free() ) {
+        try {
+            if ( $fs->has_any_active_valid_license() ) {
                 return '';
             }
-        }
 
-        if ( method_exists( $fs, 'get_upgrade_url' ) ) {
-            $upgrade_url = $fs->get_upgrade_url();
-            if ( is_string( $upgrade_url ) && '' !== $upgrade_url ) {
-                return $upgrade_url;
+            // Match the SDK's premium download eligibility, including paid-plan trials.
+            if ( $fs->is_trial() && method_exists( $fs, 'get_trial_plan' ) ) {
+                $trial_plan = $fs->get_trial_plan();
+                if ( is_object( $trial_plan ) && method_exists( $trial_plan, 'is_free' ) && ! $trial_plan->is_free() ) {
+                    return '';
+                }
             }
-        }
 
-        return admin_url( 'admin.php?page=' . ( $item['slug'] ?? '' ) . '-pricing' );
+            if ( method_exists( $fs, 'get_upgrade_url' ) ) {
+                $upgrade_url = $fs->get_upgrade_url();
+                if ( is_string( $upgrade_url ) && '' !== $upgrade_url ) {
+                    return $upgrade_url;
+                }
+            }
+
+            return admin_url( 'admin.php?page=' . ( $item['slug'] ?? '' ) . '-pricing' );
+        } catch ( Throwable $error ) {
+            unset( $error );
+            return '';
+        }
     }
 
     /**
@@ -625,99 +573,12 @@ class SuiteMenu {
      * @return array Update response array from the update transient.
      */
     private function refresh_updates_for_active_plugins( array $items ): array {
-        if ( ! function_exists( 'is_plugin_active' ) ) {
+        if ( ! function_exists( 'get_plugins' ) ) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
-
-        $freemius_helpers = [];
-        $wporg_targets    = [];
-
-        foreach ( $items as $item ) {
-            if ( 'plugin' !== ( $item['type'] ?? 'plugin' ) ) {
-                continue;
-            }
-
-            $premium_file    = isset( $item['premium_file'] ) ? (string) $item['premium_file'] : '';
-            $free_file       = isset( $item['free_file'] ) ? (string) $item['free_file'] : '';
-            $freemius_helper = isset( $item['freemius_helper'] ) ? (string) $item['freemius_helper'] : '';
-            $wporg_slug      = isset( $item['wporg_slug'] ) ? (string) $item['wporg_slug'] : '';
-
-            if ( $premium_file && is_plugin_active( $premium_file ) ) {
-                if ( $freemius_helper ) {
-                    $freemius_helpers[] = $freemius_helper;
-                }
-                continue;
-            }
-
-            if ( $free_file && is_plugin_active( $free_file ) && $wporg_slug ) {
-                $wporg_targets[] = [
-                    'slug' => $wporg_slug,
-                    'file' => $free_file,
-                ];
-            }
-        }
-
-        $freemius_helpers = array_values( array_unique( $freemius_helpers ) );
-        if ( ! empty( $freemius_helpers ) ) {
-            $this->refresh_freemius_updates( $freemius_helpers );
-        }
-
-        if ( ! empty( $wporg_targets ) ) {
-            $this->refresh_wporg_updates( $wporg_targets );
-        }
-
+        ( new UpdateProviderRegistry() )->refresh( $items, get_plugins() );
         $updates = get_site_transient( 'update_plugins' );
-        return ( is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ) ? $updates->response : [];
-    }
-
-    /**
-     * Force Freemius update checks for active premium plugins.
-     *
-     * @param array<int,string> $helpers Freemius helper function names.
-     * @return void
-     */
-    private function refresh_freemius_updates( array $helpers ): void {
-        if ( empty( $helpers ) ) {
-            return;
-        }
-
-        foreach ( $helpers as $helper ) {
-            if ( ! is_callable( $helper ) ) {
-                continue;
-            }
-
-            $fs = call_user_func( $helper );
-            if ( ! is_object( $fs ) || ! method_exists( $fs, 'get_update' ) ) {
-                continue;
-            }
-
-            $update = $fs->get_update( false, true );
-
-            if ( class_exists( 'FS_Plugin_Updater' ) ) {
-                $updater = \FS_Plugin_Updater::instance( $fs );
-                if ( $update ) {
-                    $updater->set_update_data( $update );
-                } else {
-                    $updater->delete_update_data();
-                }
-            }
-        }
-    }
-
-    /**
-     * Force WP.org update checks for active free plugins.
-     *
-     * @param array<int,array{slug:string,file:string}> $targets List of active free plugins.
-     *
-     * @return void
-     */
-    private function refresh_wporg_updates( array $targets ): void {
-        if ( empty( $targets ) ) {
-            return;
-        }
-
-        // Trigger WordPress's built-in bulk update check which is much faster than individual API calls.
-        wp_update_plugins();
+        return is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ? $updates->response : [];
     }
 
     /**
@@ -774,174 +635,56 @@ class SuiteMenu {
      * @param array $installed_plugins Installed plugins data.
      * @param array $update_response Update transient response data.
      * @param int   $updates_count Running updates count (by reference).
-     * @param array $snippet_results Optional latest version data from snippet.
      *
      * @return array
      */
-    private function apply_plugin_state( array $item, array $installed_plugins, array $update_response, int &$updates_count, array $snippet_results = [] ): array {
-        $type = $item['type'] ?? 'plugin';
-        if ( 'plugin' !== $type ) {
-            return $item;
-        }
-
-        $premium_file = isset( $item['premium_file'] ) ? (string) $item['premium_file'] : '';
-        $free_file    = isset( $item['free_file'] ) ? (string) $item['free_file'] : '';
-        $primary_file = $premium_file ?: $free_file;
-
-        if ( '' === $primary_file ) {
-            return $item;
-        }
-
-        $has_variants = ( '' !== $premium_file ) && ( '' !== $free_file );
-
-        if ( ! $has_variants ) {
-            [ $is_installed, $is_active, $version, $has_update, $new_version, $has_package ] = $this->read_plugin_state( $primary_file, $installed_plugins, $update_response );
-
-            if ( $is_installed && ! $has_update && isset( $snippet_results[ $item['slug'] ] ) ) {
-                $has_update  = true;
-                $new_version = $snippet_results[ $item['slug'] ]['latest'] ?? $new_version;
-            }
-
-            // Suppress package for inactive premium plugins to ensure "Activate to update" state.
-            if ( $has_package && ! $is_active && ! empty( $premium_file ) ) {
-                $has_package = false;
-            }
-
-            if ( $has_update ) {
-                ++$updates_count;
-            }
-            $item['is_installed']       = $is_installed;
-            $item['is_installed_prem']  = ! empty( $item['is_free'] ) ? false : $is_installed;
-            $item['is_installed_free']  = ! empty( $item['is_free'] ) ? $is_installed : false;
-            $item['is_active']          = $is_active;
-            $item['version']            = $version;
-            $item['has_update']         = $has_update;
-            $item['has_package']        = $has_package;
-            $item['new_version']        = $new_version;
-            $item['update_file']        = $has_update ? $primary_file : '';
-            $item['plugin_file_active'] = $is_active ? $primary_file : '';
-            $item['plugin_file_action'] = $primary_file;
-            $item['uses_free']          = false;
-            return $item;
-        }
-
-        $is_installed_prem = false;
-        $is_active_prem    = false;
-        $ver_prem          = '';
-        $upd_prem          = false;
-        $new_prem          = '';
-        $pkg_prem          = false;
-        $is_installed_free = false;
-        $is_active_free    = false;
-        $ver_free          = '';
-        $upd_free          = false;
-        $new_free          = '';
-        $pkg_free          = false;
-
-        if ( $premium_file ) {
-            [ $is_installed_prem, $is_active_prem, $ver_prem, $upd_prem, $new_prem, $pkg_prem ] = $this->read_plugin_state( $premium_file, $installed_plugins, $update_response );
-        }
-        if ( $free_file ) {
-            [ $is_installed_free, $is_active_free, $ver_free, $upd_free, $new_free, $pkg_free ] = $this->read_plugin_state( $free_file, $installed_plugins, $update_response );
-        }
-
-        $is_installed = $is_installed_prem || $is_installed_free;
-        $is_active    = $is_active_prem || $is_active_free;
-        $uses_free    = false;
-        $version      = '';
-        $file_active  = '';
-        $has_update   = false;
-        $new_version  = '';
-        $has_package  = false;
-
-        if ( $is_active_prem ) {
-            $file_active = $premium_file;
-            $version     = $ver_prem;
-        } elseif ( $is_active_free ) {
-            $file_active = $free_file;
-            $version     = $ver_free;
-            $uses_free   = true;
-        } elseif ( $is_installed_prem ) {
-            $version = $ver_prem;
-        } elseif ( $is_installed_free ) {
-            $version   = $ver_free;
-            $uses_free = true;
-        }
-
-        $update_file = '';
-        if ( $upd_prem || $upd_free ) {
-            $has_update  = $upd_prem || ( $upd_free && ! $is_installed_prem );
-            $new_version = $upd_prem ? $new_prem : ( $is_installed_prem ? '' : $new_free );
-            $has_package = $upd_prem ? $pkg_prem : ( $upd_free ? $pkg_free : false );
-        }
-
-        // Fallback to snippet results if native check didn't find an update.
-        if ( $is_installed && ! $has_update && isset( $snippet_results[ $item['slug'] ] ) ) {
+    private function apply_plugin_state( array $item, array $installed_plugins, array $update_response, int &$updates_count ): array {
+        $premium        = $item['premium_file'] ?? '';
+        $free           = $item['free_file'] ?? '';
+        $has_premium    = $premium && isset( $installed_plugins[ $premium ] );
+        $has_free       = $free && isset( $installed_plugins[ $free ] );
+        $active_premium = $has_premium && is_plugin_active( $premium );
+        $active_free    = $has_free && is_plugin_active( $free );
+        $file           = $active_premium ? $premium : ( $active_free ? $free : ( $has_premium ? $premium : ( $has_free ? $free : '' ) ) );
+        $active         = $active_premium || $active_free;
+        $version        = $file ? ( $installed_plugins[ $file ]['Version'] ?? '' ) : '';
+        $update         = $file ? ( $update_response[ $file ] ?? null ) : null;
+        $new_version    = is_object( $update ) ? ( $update->new_version ?? '' ) : '';
+        $has_update     = $file && is_string( $new_version ) && version_compare( $new_version, $version, '>' );
+        $has_package    = $has_update && ! empty( $update->package );
+        $latest         = $item['latest_version'] ?? '';
+        if ( $file && is_string( $latest ) && '' !== $latest && version_compare( $latest, $version, '>' ) && ( ! $has_update || version_compare( $latest, $new_version, '>' ) ) ) {
             $has_update  = true;
-            $new_version = $snippet_results[ $item['slug'] ]['latest'] ?? $new_version;
-            // Since we didn't have a native update, we don't have a package URL.
+            $new_version = $latest;
             $has_package = false;
         }
-
+        if ( $file === $premium && ! $active_premium ) {
+            $has_package = false;
+        }
+        if ( 'coming-soon' === ( $item['status'] ?? '' ) ) {
+            $has_update  = false;
+            $has_package = false;
+        }
         if ( $has_update ) {
-            $update_file = $upd_prem ? $premium_file : ( $upd_free ? $free_file : '' );
-            if ( empty( $update_file ) ) {
-                $update_file = $is_installed_prem ? $premium_file : $free_file;
-            }
-
-            // Suppress package for inactive premium plugins to ensure "Activate to update" state.
-            if ( $has_package && $upd_prem && ! $is_active_prem ) {
-                $has_package = false;
-            }
-
             ++$updates_count;
         }
-
-        if ( $is_active ) {
-            $file_action = $file_active ?: ( $is_installed_prem ? $premium_file : $free_file );
-        } else {
-            $file_action = $is_installed_prem ? $premium_file : ( $free_file ?: $premium_file );
-        }
-
-        $item['is_installed']       = $is_installed;
-        $item['is_installed_prem']  = $is_installed_prem;
-        $item['is_installed_free']  = $is_installed_free;
-        $item['is_active']          = $is_active;
-        $item['version']            = $version;
-        $item['has_update']         = $has_update;
-        $item['has_package']        = $has_package;
-        $item['new_version']        = $new_version;
-        $item['update_file']        = $update_file;
-        $item['plugin_file_active'] = $file_active;
-        $item['plugin_file_action'] = $file_action ?: $primary_file;
-        $item['uses_free']          = $uses_free;
-
-        return $item;
-    }
-
-    /**
-     * Read plugin state for a specific plugin file.
-     *
-     * @param string $file Plugin file.
-     * @param array  $installed_plugins Installed plugins data.
-     * @param array  $update_response Update transient response data.
-     *
-     * @return array{0:bool,1:bool,2:string,3:bool,4:string,5:bool}
-     */
-    private function read_plugin_state( string $file, array $installed_plugins, array $update_response ): array {
-        if ( isset( $this->state_cache[ $file ] ) ) {
-            return $this->state_cache[ $file ];
-        }
-
-        $installed = isset( $installed_plugins[ $file ] );
-        $active    = $installed && is_plugin_active( $file );
-        $version   = $installed ? ( $installed_plugins[ $file ]['Version'] ?? '' ) : '';
-        $has_upd   = isset( $update_response[ $file ] );
-        $new_ver   = $has_upd ? ( $update_response[ $file ]->new_version ?? '' ) : '';
-        $has_pkg   = $has_upd && ! empty( $update_response[ $file ]->package );
-
-        $this->state_cache[ $file ] = [ $installed, $active, $version, $has_upd, $new_ver, $has_pkg ];
-        return $this->state_cache[ $file ];
+        return array_merge(
+            $item,
+            [
+				'is_installed'       => ( $has_premium || $has_free ),
+				'is_installed_prem'  => $has_premium,
+				'is_installed_free'  => $has_free,
+				'is_active'          => $active,
+				'version'            => $version,
+				'has_update'         => $has_update,
+				'has_package'        => $has_package,
+				'new_version'        => $new_version,
+				'update_file'        => $has_update ? $file : '',
+				'plugin_file_active' => $active ? $file : '',
+				'plugin_file_action' => $file,
+				'uses_free'          => $file && $file === $free,
+			]
+            );
     }
 
     /**
@@ -991,20 +734,60 @@ class SuiteMenu {
     /**
      * Register AJAX handlers for the dashboard.
      *
+     * Called only for the provider, so the copy that renders the dashboard also answers it.
+     * Each handler exits, so the first callback wins. Copies from older releases register at
+     * the default priority from their constructor, so the provider registers earlier to stay
+     * ahead of them; otherwise an older copy whose catalog lacks a plugin answers for it.
+     *
      * @return void
      */
-    private function register_ajax_handlers(): void {
+    public function register_ajax_handlers(): void {
         if ( $this->did_ajax_hook ) {
             return;
         }
 
-        add_action( 'wp_ajax_gops_toggle_plugin', [ $this, 'ajax_toggle_plugin' ] );
-        add_action( 'wp_ajax_gops_update_plugin', [ $this, 'ajax_update_plugin' ] );
-        add_action( 'wp_ajax_gops_update_all', [ $this, 'ajax_update_all' ] );
-        add_action( 'wp_ajax_gops_refresh_updates', [ $this, 'ajax_refresh_updates' ] );
-        add_action( 'wp_ajax_gops_check_suite_updates', [ $this, 'ajax_check_suite_updates' ] );
-        add_action( 'wp_ajax_gops_get_changelog', [ $this, 'ajax_get_changelog' ] );
+        $priority = 5;
+        add_action( 'wp_ajax_gops_toggle_plugin', [ $this, 'ajax_toggle_plugin' ], $priority );
+        add_action( 'wp_ajax_gops_update_plugin', [ $this, 'ajax_update_plugin' ], $priority );
+        add_action( 'wp_ajax_gops_update_all', [ $this, 'ajax_update_all' ], $priority );
+        add_action( 'wp_ajax_gops_refresh_updates', [ $this, 'ajax_refresh_updates' ], $priority );
+        add_action( 'wp_ajax_gops_check_suite_updates', [ $this, 'ajax_check_suite_updates' ], $priority );
+        add_action( 'wp_ajax_gops_get_changelog', [ $this, 'ajax_get_changelog' ], $priority );
         $this->did_ajax_hook = true;
+    }
+
+    /**
+     * Whether a plugin is activated for the whole network.
+     *
+     * @param string $plugin_file Plugin basename.
+     * @return bool
+     */
+    private function is_network_active( string $plugin_file ): bool {
+        return is_multisite() && is_plugin_active_for_network( $plugin_file );
+    }
+
+    /**
+     * Restore a plugin's activation after an upgrade.
+     *
+     * Plugin_Upgrader::upgrade() deactivates an active plugin before replacing it, which for a
+     * network-activated plugin removes the network activation. Re-activating it on the current
+     * site only would leave every other site in the network without it.
+     *
+     * @param string $plugin_file        Plugin basename.
+     * @param bool   $was_active         Whether it was active on the current site before.
+     * @param bool   $was_network_active Whether it was network-activated before.
+     * @return void
+     */
+    private function restore_activation( string $plugin_file, bool $was_active, bool $was_network_active ): void {
+        if ( $was_network_active ) {
+            if ( ! is_plugin_active_for_network( $plugin_file ) ) {
+                activate_plugin( $plugin_file, '', true, true );
+            }
+            return;
+        }
+        if ( $was_active && ! is_plugin_active( $plugin_file ) ) {
+            activate_plugin( $plugin_file );
+        }
     }
 
     /**
@@ -1021,7 +804,7 @@ class SuiteMenu {
 
         $slug        = sanitize_text_field( wp_unslash( $_POST['slug'] ?? '' ) );
         $action      = sanitize_key( wp_unslash( $_POST['toggle'] ?? '' ) );
-        $plugin_file = sanitize_text_field( wp_unslash( $_POST['plugin'] ?? '' ) );
+        $plugin_file = $this->action_file( $slug );
 
         if ( empty( $slug ) || empty( $plugin_file ) || ! in_array( $action, [ 'activate', 'deactivate' ], true ) ) {
             wp_send_json_error( [ 'message' => 'Missing or invalid plugin data.' ], 400 );
@@ -1031,8 +814,13 @@ class SuiteMenu {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
 
+        // deactivate_plugins() would remove a network activation from every site in the network.
+        if ( 'deactivate' === $action && $this->is_network_active( $plugin_file ) ) {
+            wp_send_json_error( [ 'message' => 'This plugin is network-activated. Deactivate it from Network Admin → Plugins.' ], 400 );
+        }
+
+        ob_start();
         if ( 'activate' === $action ) {
-            ob_start();
             $result = activate_plugin( $plugin_file );
             $output = ob_get_clean();
             if ( is_wp_error( $result ) ) {
@@ -1040,24 +828,11 @@ class SuiteMenu {
             }
             $message = ! empty( $output ) ? 'Plugin activated (with output).' : 'Plugin activated.';
 
-            // Try to refresh Freemius/WP.org data immediately after activation to reduce UI lag.
             $catalog_item = $this->core->catalog()->find( $slug );
             if ( $catalog_item ) {
-                if ( ! empty( $catalog_item['freemius_helper'] ) ) {
-                    $this->refresh_freemius_updates( [ $catalog_item['freemius_helper'] ] );
-                } elseif ( ! empty( $catalog_item['wporg_slug'] ) ) {
-                    $this->refresh_wporg_updates(
-                        [
-							[
-								'slug' => $catalog_item['wporg_slug'],
-								'file' => $plugin_file,
-							],
-						]
-                        );
-                }
+                $this->refresh_updates_for_active_plugins( [ $catalog_item ] );
             }
         } else {
-            ob_start();
             deactivate_plugins( $plugin_file );
             ob_end_clean();
             $message = 'Plugin deactivated.';
@@ -1069,9 +844,10 @@ class SuiteMenu {
         $update_response                             = ( is_object( $update_transient ) && isset( $update_transient->response ) && is_array( $update_transient->response ) ) ? $update_transient->response : [];
         [ $items, $updates_count, $updatable_count ] = $this->hydrate_items_with_state( $items, $installed_plugins, $update_response );
 
+        // The action already succeeded; without a tile to redraw, say so instead of failing.
         $item = $this->find_item_by_slug( $items, $slug );
         if ( ! $item ) {
-            wp_send_json_error( [ 'message' => 'Plugin state not found.' ], 404 );
+            wp_send_json_success( [ 'message' => $message . ' Reload the page to see its current status.' ] );
         }
 
         wp_send_json_success(
@@ -1098,7 +874,7 @@ class SuiteMenu {
         }
 
         $slug        = sanitize_text_field( wp_unslash( $_POST['slug'] ?? '' ) );
-        $plugin_file = sanitize_text_field( wp_unslash( $_POST['plugin'] ?? '' ) );
+        $plugin_file = $this->action_file( $slug );
 
         if ( empty( $slug ) || empty( $plugin_file ) ) {
             wp_send_json_error( [ 'message' => 'Missing plugin data.' ], 400 );
@@ -1108,7 +884,8 @@ class SuiteMenu {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
 
-        $was_active = is_plugin_active( $plugin_file );
+        $was_active         = is_plugin_active( $plugin_file );
+        $was_network_active = $this->is_network_active( $plugin_file );
 
         $items             = $this->core->catalog()->all();
         $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
@@ -1145,9 +922,7 @@ class SuiteMenu {
             wp_send_json_error( [ 'message' => 'Plugin update failed.' ], 500 );
         }
 
-        if ( $was_active && ! is_plugin_active( $plugin_file ) ) {
-            activate_plugin( $plugin_file );
-        }
+        $this->restore_activation( $plugin_file, $was_active, $was_network_active );
 
         wp_clean_plugins_cache();
         $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
@@ -1156,9 +931,10 @@ class SuiteMenu {
         $update_response                             = ( is_object( $update_transient ) && isset( $update_transient->response ) && is_array( $update_transient->response ) ) ? $update_transient->response : [];
         [ $items, $updates_count, $updatable_count ] = $this->hydrate_items_with_state( $items, $installed_plugins, $update_response );
 
+        // The update already succeeded; without a tile to redraw, say so instead of failing.
         $item = $this->find_item_by_slug( $items, $slug );
         if ( ! $item ) {
-            wp_send_json_error( [ 'message' => 'Plugin state not found.' ], 404 );
+            wp_send_json_success( [ 'message' => 'Plugin updated. Reload the page to see its current status.' ] );
         }
 
         wp_send_json_success(
@@ -1194,10 +970,11 @@ class SuiteMenu {
         $update_response                             = ( is_object( $update_transient ) && isset( $update_transient->response ) && is_array( $update_transient->response ) ) ? $update_transient->response : [];
         [ $items, $updates_count, $updatable_count ] = $this->hydrate_items_with_state( $items, $installed_plugins, $update_response );
 
-        $plugins_to_update = [];
-        $active_before     = [];
+        $plugins_to_update     = [];
+        $active_before         = [];
+        $network_active_before = [];
         foreach ( $items as $item ) {
-            if ( empty( $item['has_update'] ) || empty( $item['has_package'] ) ) {
+            if ( ! in_array( $item['status'] ?? '', [ 'published', 'retired' ], true ) || empty( $item['has_update'] ) || empty( $item['has_package'] ) ) {
                 continue;
             }
             $file = ! empty( $item['update_file'] ) ? $item['update_file'] : ( $item['plugin_file_action'] ?? '' );
@@ -1205,6 +982,9 @@ class SuiteMenu {
                 $plugins_to_update[] = $file;
                 if ( is_plugin_active( $file ) ) {
                     $active_before[] = $file;
+                }
+                if ( $this->is_network_active( $file ) ) {
+                    $network_active_before[] = $file;
                 }
             }
         }
@@ -1225,11 +1005,9 @@ class SuiteMenu {
             wp_send_json_error( [ 'message' => 'Plugin updates failed.' ], 500 );
         }
 
-        // Reactivate plugins that were active before.
-        foreach ( $active_before as $file ) {
-            if ( ! is_plugin_active( $file ) ) {
-                activate_plugin( $file );
-            }
+        // Reactivate plugins that were active before, network-wide where they were.
+        foreach ( array_unique( array_merge( $active_before, $network_active_before ) ) as $file ) {
+            $this->restore_activation( $file, in_array( $file, $active_before, true ), in_array( $file, $network_active_before, true ) );
         }
 
         $successful_updates = [];
@@ -1287,42 +1065,36 @@ class SuiteMenu {
      */
     public function ajax_get_changelog() {
         check_ajax_referer( 'gops_admin', 'nonce' );
-
+        $this->require_catalog_capability();
         $slug = sanitize_text_field( wp_unslash( $_POST['slug'] ?? '' ) );
-
-        if ( empty( $slug ) ) {
-            wp_send_json_error( [ 'message' => 'Missing plugin slug.' ], 400 );
-        }
-
         $item = $this->core->catalog()->find( $slug );
         if ( ! $item ) {
             wp_send_json_error( [ 'message' => 'Plugin not found.' ], 404 );
         }
-
-        // Fetch changelog from the Brightleaf snippet endpoint.
-        $api_url  = 'https://brightleafdigital.io/wp-json/bld/v1/changelog';
-        $response = wp_remote_get( add_query_arg( 'plugin', $slug, $api_url ) );
-
-        if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
-            $body = json_decode( wp_remote_retrieve_body( $response ), true );
-            if ( ! empty( $body['changelog'] ) ) {
-                wp_send_json_success(
-                    [
-                        'title'     => $item['name'] ?? $slug,
-                        'changelog' => $body['changelog'],
-                        'full_url'  => $item['changelog_url'] ?: ( $item['marketing_url'] ?? '' ),
-                    ]
-                );
+        $endpoint = $this->core->catalog()->changelog_endpoint( $slug );
+        $response = $endpoint ? wp_remote_get(
+            $endpoint,
+            [
+				'timeout'             => 5,
+				'redirection'         => 0,
+				'limit_response_size' => 250 * 1024 + 1,
+			]
+            ) : false;
+        $html     = '';
+        if ( $response && ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
+            $raw  = wp_remote_retrieve_body( $response );
+            $body = strlen( $raw ) <= 250 * 1024 ? json_decode( $raw, true ) : null;
+            if ( is_array( $body ) && 1 === ( $body['schema_version'] ?? null ) && ( $body['product_id'] ?? '' ) === $item['product_id'] && is_string( $body['html'] ?? null ) ) {
+                $html = wp_kses_post( $body['html'] );
             }
         }
-
         wp_send_json_success(
             [
-                'title'     => $item['name'] ?? $slug,
-                'changelog' => 'Changelog not available.',
-                'full_url'  => $item['changelog_url'] ?: ( $item['marketing_url'] ?? '' ),
-            ]
-        );
+				'title'     => $item['name'],
+				'changelog' => $html ?: 'Changelog not available.',
+				'full_url'  => $item['changelog_url'],
+			]
+            );
     }
 
     /**
@@ -1332,28 +1104,10 @@ class SuiteMenu {
      */
     public function ajax_refresh_updates() {
         check_ajax_referer( 'gops_admin', 'nonce' );
-
-        $items             = $this->core->catalog()->all();
-        $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
-
-        $update_response                             = $this->refresh_updates_for_active_plugins( $items );
-        [ $items, $updates_count, $updatable_count ] = $this->hydrate_items_with_state( $items, $installed_plugins, $update_response );
-
-        $tiles = [];
-        foreach ( $items as $item ) {
-            if ( empty( $item['slug'] ) ) {
-                continue;
-            }
-            $tiles[ $item['slug'] ] = $this->build_tile_html( $item );
-        }
-
-        wp_send_json_success(
-            [
-                'tiles'           => $tiles,
-                'updates_count'   => $updates_count,
-                'updatable_count' => $updatable_count,
-            ]
-        );
+        $this->require_catalog_capability();
+        $items   = $this->core->catalog()->all();
+        $updates = $this->refresh_updates_for_active_plugins( $items );
+        wp_send_json_success( $this->refresh_payload( $items, $updates, sanitize_key( wp_unslash( $_POST['gops_filter'] ?? 'all' ) ) ) );
     }
 
     /**
@@ -1364,149 +1118,98 @@ class SuiteMenu {
      */
     public function ajax_check_suite_updates() {
         check_ajax_referer( 'gops_admin', 'nonce' );
+        $this->require_catalog_capability();
+        $manual = isset( $_POST['manual'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['manual'] ) );
+        $this->core->catalog()->refresh( $manual );
+        $updates = get_site_transient( 'update_plugins' );
+        wp_send_json_success( $this->refresh_payload( $this->core->catalog()->all(), is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ? $updates->response : [], sanitize_key( wp_unslash( $_POST['gops_filter'] ?? 'all' ) ) ) );
+    }
 
-        if ( ! current_user_can( 'update_plugins' ) ) {
-            wp_send_json_error( [ 'message' => 'You do not have permission to update plugins.' ], 403 );
+    /**
+     * Require local plugin-management access before catalog AJAX work.
+     *
+     * @return void
+     */
+    private function require_catalog_capability() {
+        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'activate_plugins' ) && ! current_user_can( 'update_plugins' ) ) {
+            wp_send_json_error( [ 'message' => 'You do not have permission to manage suite plugins.' ], 403 );
         }
+    }
 
-        // Safely get the raw JSON string
-        $raw_items = wp_unslash( $_POST['items'] ?? '[]' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-
-        // Decode JSON
-        $items_to_check = json_decode( $raw_items, true );
-
-        // Validate: Must be an array; otherwise, bail
-        if ( ! is_array( $items_to_check ) ) {
-            wp_send_json_error( [ 'message' => 'Invalid items data.' ], 400 );
+    /**
+     * Derive an actionable installed basename; browser plugin paths are ignored.
+     *
+     * @param string $slug Requested product identity.
+     * @return string
+     */
+    private function action_file( $slug ) {
+        $item = $this->core->catalog()->find( $slug );
+        if ( ! $item || ! in_array( $item['status'] ?? '', [ 'published', 'retired' ], true ) ) {
+            return '';
         }
-
-        // Sanitize each item (enforce structure: slug and version as sanitized strings)
-        $sanitized_items = [];
-        foreach ( $items_to_check as $item ) {
-            if ( ! is_array( $item ) ) {
-                continue; // Skip non-array items
-            }
-            $slug    = isset( $item['slug'] ) ? sanitize_text_field( $item['slug'] ) : '';
-            $version = isset( $item['version'] ) ? sanitize_text_field( $item['version'] ) : '0';
-
-            if ( ! empty( $slug ) ) { // Only include valid items with a slug
-                $sanitized_items[] = [
-					'slug'    => $slug,
-					'version' => $version,
-				];
-            }
+        if ( ! function_exists( 'get_plugins' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
+        $count = 0;
+        $item  = $this->apply_plugin_state( $item, get_plugins(), [], $count );
+        return $item['plugin_file_action'];
+    }
 
-        // If no valid items after sanitization, early return
-        if ( empty( $sanitized_items ) ) {
-            wp_send_json_success(
-                [
-					'tiles'         => [],
-					'updates_count' => 0,
-				]
-            );
+    /**
+     * Compose complete reconciliation metadata from server-side state.
+     *
+     * @param array  $items Accepted catalog products.
+     * @param array  $updates Authoritative local update data.
+     * @param string $filter Current dashboard filter.
+     * @return array
+     */
+    private function refresh_payload( $items, $updates, $filter = 'all' ) {
+        if ( ! function_exists( 'get_plugins' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
-
-        // Now forward the sanitized items to the external API
-        $snippet_results = [];
-        $response        = wp_remote_post(
-                'https://brightleafdigital.io/wp-json/bld/v1/latest-versions',
-                [
-					'headers' => [ 'Content-Type' => 'application/json' ],
-					'body'    => wp_json_encode( [ 'items' => $sanitized_items ] ),
-					'timeout' => 5,
-                ]
-        );
-
-        if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
-            $body            = json_decode( wp_remote_retrieve_body( $response ), true );
-            $snippet_results = $body['results'] ?? [];
-        }
-
-        // Proceed with hydration using sanitized data
-        $items             = $this->core->catalog()->all();
-        $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
-
-        // Persist snippet results into the update_plugins transient for inactive plugins.
-        if ( ! empty( $snippet_results ) ) {
-            $transient = get_site_transient( 'update_plugins' );
-            if ( ! is_object( $transient ) ) {
-                $transient = new \stdClass();
-            }
-            if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
-                $transient->response = [];
-            }
-
-            $updated_transient = false;
-            foreach ( $snippet_results as $slug => $data ) {
-                if ( empty( $data['latest'] ) ) {
-                    continue;
-                }
-
-                $catalog_item = $this->core->catalog()->find( (string) $slug );
-                if ( ! $catalog_item ) {
-                    continue;
-                }
-
-                $premium_file = isset( $catalog_item['premium_file'] ) ? (string) $catalog_item['premium_file'] : '';
-                $free_file    = isset( $catalog_item['free_file'] ) ? (string) $catalog_item['free_file'] : '';
-
-                $target_file = '';
-                if ( $premium_file && isset( $installed_plugins[ $premium_file ] ) ) {
-                    $target_file = $premium_file;
-                } elseif ( $free_file && isset( $installed_plugins[ $free_file ] ) ) {
-                    $target_file = $free_file;
-                }
-
-                if ( ! $target_file ) {
-                    continue;
-                }
-
-                $transient = get_site_transient( 'update_plugins' );
-                if ( ! is_object( $transient ) ) {
-                    $transient = new \stdClass();
-                }
-                if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
-                    $transient->response = [];
-                }
-
-                // If already in response, don't overwrite it (to preserve package URLs if present).
-                if ( isset( $transient->response[ $target_file ] ) ) {
-                    continue;
-                }
-
-                // Add placeholder update entry.
-                $transient->response[ $target_file ] = (object) [
-                    'slug'        => dirname( $target_file ),
-                    'plugin'      => $target_file,
-                    'new_version' => $data['latest'],
-                    'url'         => $catalog_item['changelog_url'] ?: ( $catalog_item['marketing_url'] ?? '' ),
-                    'package'     => '',
-                ];
-                set_site_transient( 'update_plugins', $transient );
-            }
-        }
-
-        $update_transient = get_site_transient( 'update_plugins' );
-        $update_response  = ( is_object( $update_transient ) && isset( $update_transient->response ) && is_array( $update_transient->response ) ) ? $update_transient->response : [];
-
-        [ $items, $updates_count, $updatable_count ] = $this->hydrate_items_with_state( $items, $installed_plugins, $update_response, $snippet_results );
-
-        $tiles = [];
+        [ $items, $count, $updatable ] = $this->hydrate_items_with_state( $items, get_plugins(), $updates );
+        $tiles                         = [];
+        $visible                       = [];
+        $categories                    = [];
         foreach ( $items as $item ) {
-            if ( empty( $item['slug'] ) ) {
-                continue;
+            $tiles[ $item['slug'] ]      = $this->build_tile_html( $item );
+            $categories[ $item['slug'] ] = $item['category'];
+            if ( $this->matches_filter( $item, $filter ) ) {
+                $visible[] = $item['slug'];
             }
-            $tiles[ $item['slug'] ] = $this->build_tile_html( $item );
         }
+        $status = $this->core->catalog()->status();
+        $suite  = $this->core->catalog()->suite();
+        return [
+			'tiles'           => $tiles,
+			'ordered_slugs'   => array_keys( $tiles ),
+			'visible_slugs'   => $visible,
+			'tile_categories' => $categories,
+			'categories'      => $suite['categories'] ?? [],
+			'revision'        => $status['revision'],
+			'catalog_status'  => $status,
+			'fresh_catalog'   => 'fresh' === $status['state'],
+			'filter'          => $filter,
+			'updates_count'   => $count,
+			'updatable_count' => $updatable,
+		];
+    }
 
-        wp_send_json_success(
-            [
-				'tiles'           => $tiles,
-				'updates_count'   => $updates_count,
-				'updatable_count' => $updatable_count,
-			]
-        );
+    /**
+     * Apply the current dashboard filter consistently for render and AJAX.
+     *
+     * @param array  $item Hydrated product.
+     * @param string $filter Active filter.
+     * @return bool
+     */
+    private function matches_filter( $item, $filter ) {
+        $matches = [
+            'updates'       => ! empty( $item['has_update'] ),
+            'active'        => ! empty( $item['is_active'] ),
+            'installed'     => ! empty( $item['is_installed'] ) && empty( $item['is_active'] ),
+            'not-installed' => empty( $item['is_installed'] ),
+        ];
+        return $matches[ $filter ] ?? true;
     }
 
     /**
@@ -1540,8 +1243,12 @@ class SuiteMenu {
             return;
         }
         $action      = sanitize_key( wp_unslash( $_POST['gops-action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-        $plugin_file = sanitize_text_field( wp_unslash( $_POST['plugin'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-        $nonce       = sanitize_text_field( wp_unslash( $_POST['gops_nonce'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $slug        = sanitize_text_field( wp_unslash( $_POST['slug'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $plugin_file = $this->action_file( $slug );
+        if ( '' === $plugin_file ) {
+            return;
+        }
+        $nonce = sanitize_text_field( wp_unslash( $_POST['gops_nonce'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 
         if ( ! wp_verify_nonce( $nonce, 'gops_toggle_' . $plugin_file ) ) {
             return;
@@ -1566,6 +1273,9 @@ class SuiteMenu {
             } else {
                 set_transient( 'gops_notice', 'Plugin activated.', 30 ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
             }
+        } elseif ( 'deactivate' === $action && $this->is_network_active( $plugin_file ) ) {
+            // deactivate_plugins() would remove a network activation from every site in the network.
+            set_transient( 'gops_error', 'This plugin is network-activated. Deactivate it from Network Admin → Plugins.', 30 );
         } elseif ( 'deactivate' === $action ) {
             ob_start();
             deactivate_plugins( $plugin_file );

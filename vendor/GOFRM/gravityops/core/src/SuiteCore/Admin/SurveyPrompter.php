@@ -95,6 +95,32 @@ class SurveyPrompter {
 	}
 
 	/**
+	 * Preserve explicit options passed by supported pre-suite-wide callers.
+	 *
+	 * @param string $capability Local permission requirement.
+	 * @param string $endpoint Local submission endpoint override.
+	 * @param int    $delay Prompt delay.
+	 * @return void
+	 */
+	public function configure( $capability, $endpoint, $delay ) {
+		$this->capability = is_string( $capability ) && '' !== $capability ? $capability : 'gform_full_access';
+		$this->endpoint   = is_string( $endpoint ) && '' !== $endpoint ? $endpoint : $this->core->config()->get_survey_endpoint();
+		$this->delay      = is_int( $delay ) && $delay >= 0 ? $delay : 5 * DAY_IN_SECONDS;
+		if ( $this->did_init ) {
+			$this->core->shell()->register_plugin_page(
+                'gravity_ops_survey',
+                [
+					'title'       => 'GravityOps Survey',
+					'subtitle'    => 'Help us improve the GravityOps suite.',
+					'capability'  => $this->capability,
+					'hide_header' => false,
+					'render'      => [ $this, 'render_page' ],
+				]
+                );
+		}
+	}
+
+	/**
 	 * Registers the shared survey hooks and dashboard page.
 	 *
 	 * @return void
@@ -296,7 +322,7 @@ class SurveyPrompter {
 			$title      = (string) ( $product['title'] ?? '' );
 			$names[]    = $title;
 			$plans[]    = $title . ': ' . $this->resolve_plan_name( $product['plan_resolver'] ?? 'unknown' );
-			$versions[] = $title . ': ' . (string) ( $product['version'] ?? 'unknown' );
+			$versions[] = $title . ': ' . ( $product['version'] ?? 'unknown' );
 		}
 
 		return [
@@ -320,87 +346,134 @@ class SurveyPrompter {
 	public function render_feedback_script() {
 		?>
 		<script>
-		(function() {
-			if (window.gopsFeedbackActionsBound) {
-				return;
-			}
-			window.gopsFeedbackActionsBound = true;
+			(function () {
+				if (window.gopsFeedbackActionsBound) {
+					return;
+				}
+				window.gopsFeedbackActionsBound = true;
 
-			function request(data) {
-				return fetch(window.ajaxurl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
-					body: new URLSearchParams(data).toString()
-				}).then(function(response) {
-					return response.json().then(function(json) {
-						if (!response.ok || !json.success) {
-							throw new Error(json.data && json.data.message ? json.data.message : 'The request failed.');
-						}
-						return json.data || {};
+				function request(data) {
+					return fetch(window.ajaxurl, {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: {
+							'Content-Type':
+								'application/x-www-form-urlencoded; charset=UTF-8',
+						},
+						body: new URLSearchParams(data).toString(),
+					}).then(function (response) {
+						return response.json().then(function (json) {
+							if (!response.ok || !json.success) {
+								throw new Error(
+									json.data && json.data.message
+										? json.data.message
+										: 'The request failed.'
+								);
+							}
+							return json.data || {};
+						});
 					});
-				});
-			}
-
-			function replaceCardMessage(message) {
-				var card = document.querySelector('[data-gops-survey-result]');
-				if (!card) {
-					return;
-				}
-				var heading = document.createElement('h2');
-				heading.textContent = message;
-				card.replaceChildren(heading);
-			}
-
-			document.addEventListener('click', function(event) {
-				var dismiss = event.target.closest('.gops-feedback-notice .notice-dismiss');
-				var actionButton = event.target.closest('.gops-survey-action');
-				if (!dismiss && !actionButton) {
-					return;
 				}
 
-				var notice = event.target.closest('.gops-feedback-notice');
-				var nonceInput = document.querySelector('[data-gops-survey-form] input[name="nonce"]');
-				var nonce = notice ? notice.dataset.gopsFeedbackNonce : (nonceInput ? nonceInput.value : '');
-				var action = notice ? notice.dataset.gopsFeedbackAction : 'gops_survey_action';
-				var value = actionButton ? actionButton.dataset.gopsSurveyAction : (notice ? notice.dataset.gopsFeedbackValue : 'skip');
-				var data = {action: action, nonce: nonce || ''};
-				if ('gops_survey_action' === action) {
-					data.survey_action = value;
-				} else if (notice) {
-					data.prefix = notice.dataset.gopsFeedbackPrefix || '';
-					data.capability = notice.dataset.gopsFeedbackCapability || '';
+				function showRequestError(message) {
+					const container =
+						document.querySelector('.gops-notices') || document.body;
+					const notice = document.createElement('div');
+					notice.className = 'notice notice-error';
+					notice.setAttribute('role', 'alert');
+					const text = document.createElement('p');
+					text.textContent = message;
+					notice.appendChild(text);
+					container.appendChild(notice);
 				}
 
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				request(data).then(function(result) {
-					if (notice) {
-						notice.remove();
+				function replaceCardMessage(message) {
+					const card = document.querySelector('[data-gops-survey-result]');
+					if (!card) {
 						return;
 					}
-					replaceCardMessage(result.message || 'Survey updated.');
-				}).catch(function(error) {
-					window.alert(error.message);
-				});
-			}, true);
-
-			document.addEventListener('submit', function(event) {
-				var form = event.target.closest('[data-gops-survey-form]');
-				if (!form) {
-					return;
+					const heading = document.createElement('h2');
+					heading.textContent = message;
+					card.replaceChildren(heading);
 				}
-				event.preventDefault();
-				var data = Object.fromEntries(new FormData(form).entries());
-				data.action = 'gops_survey_action';
-				data.survey_action = 'done';
-				request(data).then(function(result) {
-					replaceCardMessage(result.message || 'Thank you for your feedback!');
-				}).catch(function(error) {
-					window.alert(error.message);
+
+				document.addEventListener(
+					'click',
+					function (event) {
+						const dismiss = event.target.closest(
+							'.gops-feedback-notice .notice-dismiss'
+						);
+						const actionButton = event.target.closest('.gops-survey-action');
+						if (!dismiss && !actionButton) {
+							return;
+						}
+
+						const notice = event.target.closest('.gops-feedback-notice');
+						const nonceInput = document.querySelector(
+							'[data-gops-survey-form] input[name="nonce"]'
+						);
+						const fallbackNonce = nonceInput ? nonceInput.value : '';
+						const nonce = notice
+							? notice.getAttribute('data-gops-feedback-nonce')
+							: fallbackNonce;
+						const action = notice
+							? notice.getAttribute('data-gops-feedback-action')
+							: 'gops_survey_action';
+						let value = notice
+							? notice.getAttribute('data-gops-feedback-value')
+							: 'skip';
+						if (actionButton) {
+							value = actionButton.getAttribute('data-gops-survey-action');
+						}
+						const data = { action, nonce: nonce || '' };
+						if ('gops_survey_action' === action) {
+							data.survey_action = value;
+						} else if (notice) {
+							data.prefix =
+								notice.getAttribute('data-gops-feedback-prefix') || '';
+							data.capability =
+								notice.getAttribute('data-gops-feedback-capability') || '';
+						}
+
+						event.preventDefault();
+						event.stopImmediatePropagation();
+						request(data)
+							.then(function (result) {
+								if (notice) {
+									notice.remove();
+									return;
+								}
+								replaceCardMessage(result.message || 'Survey updated.');
+							})
+							.catch(function (error) {
+								showRequestError(error.message);
+							});
+					},
+					true
+				);
+
+				document.addEventListener('submit', function (event) {
+					const form = event.target.closest('[data-gops-survey-form]');
+					if (!form) {
+						return;
+					}
+					event.preventDefault();
+					const data = {
+						...Object.fromEntries(new FormData(form).entries()),
+						action: 'gops_survey_action',
+						survey_action: 'done',
+					};
+					request(data)
+						.then(function (result) {
+							replaceCardMessage(
+								result.message || 'Thank you for your feedback!'
+							);
+						})
+						.catch(function (error) {
+							showRequestError(error.message);
+						});
 				});
-			});
-		})();
+			})();
 		</script>
 		<?php
 	}
@@ -520,7 +593,8 @@ class SurveyPrompter {
 				if ( is_string( $plan ) ) {
 					return $plan;
 				}
-			} catch ( Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+			} catch ( Throwable $e ) {
+				unset( $e );
 				// Use the fallback below if a licensing integration is unavailable.
 			}
 		}

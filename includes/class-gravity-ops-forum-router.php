@@ -33,10 +33,76 @@ class Gravity_Ops_Forum_Router {
      */
     protected function init_hooks() {
         add_action( 'init', [$this, 'register_rewrite_rules'], 20 );
+        add_action( 'template_redirect', [$this, 'prepare_route'], 0 );
         add_action( 'template_redirect', [$this, 'canonicalize_query_urls'], 1 );
         add_action( 'template_redirect', [$this, 'handle_logout'], 5 );
         add_action( 'template_redirect', [$this, 'handle_inherited_access'], 10 );
         add_filter( 'template_include', [$this, 'route_templates'], 99 );
+        add_filter( 'redirect_canonical', [$this, 'filter_canonical_redirect'] );
+    }
+
+    /**
+     * Whether this request uses a forum rewrite template.
+     *
+     * @return bool
+     */
+    protected function is_forum_route() {
+        if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_feed() ) {
+            return false;
+        }
+        $addon = Gravity_Ops_Forum_Addon::get_instance();
+        return $addon->get_plugin_setting( 'enable_rewrites' ) !== '0' && (in_array( get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'page' ), ['index', 'profile'], true ) || get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'forum' ) || get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ));
+    }
+
+    /**
+     * Resolve virtual forum pages and send their status before any theme output.
+     */
+    public function prepare_route() {
+        if ( !$this->is_forum_route() ) {
+            return;
+        }
+        global $wp_query;
+        $wp_query->is_home = false;
+        $wp_query->is_archive = false;
+        $wp_query->is_posts_page = false;
+        $wp_query->is_page = false;
+        $wp_query->is_singular = false;
+        $wp_query->is_404 = false;
+        $wp_query->posts = [];
+        $wp_query->post_count = 0;
+        $wp_query->queried_object = null;
+        $wp_query->queried_object_id = 0;
+        $forum_slug = get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'forum' );
+        $topic_id = absint( get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ) );
+        $not_found = false;
+        if ( $forum_slug || $topic_id ) {
+            $forum = $this->repository->get_forum_by_slug( $forum_slug );
+            $not_found = !$forum || !gravityops_forum_can( 'view', (int) $forum['id'] );
+            if ( !$not_found && get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ) ) {
+                $topic = $this->repository->get_topic( $topic_id );
+                $not_found = !$topic || (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' ) !== (int) $forum['id'];
+            }
+        }
+        if ( $not_found ) {
+            $wp_query->set_404();
+            status_header( 404 );
+            nocache_headers();
+        } else {
+            status_header( 200 );
+            if ( 'profile' === get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'page' ) ) {
+                nocache_headers();
+            }
+        }
+    }
+
+    /**
+     * Keep WordPress from guessing a blog or post URL for a virtual forum page.
+     *
+     * @param string|false $redirect The proposed canonical redirect.
+     * @return string|false
+     */
+    public function filter_canonical_redirect( $redirect ) {
+        return ( $this->is_forum_route() ? false : $redirect );
     }
 
     /**
@@ -119,8 +185,22 @@ class Gravity_Ops_Forum_Router {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared as a request method, not stored.
         $request_method = ( isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '' );
         $forum_key = Gravity_Ops_Forum_Addon::PREFIX . 'forum';
-        if ( $addon->get_plugin_setting( 'enable_rewrites' ) === '0' || 'GET' !== $request_method || empty( $_GET[$forum_key] ) ) {
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $profile_key = Gravity_Ops_Forum_Addon::PREFIX . 'profile';
+        if ( $addon->get_plugin_setting( 'enable_rewrites' ) === '0' || !in_array( $request_method, ['GET', 'HEAD'], true ) ) {
+            return;
+        }
+        if ( isset( $_GET[$profile_key] ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Canonicalizing a navigation URL.
+            $url = $addon->get_forum_url( 'profile' );
+            $redirect = rgget( 'gofrm_redirect' );
+            if ( is_string( $redirect ) && '' !== $redirect ) {
+                $url = add_query_arg( 'gofrm_redirect', wp_validate_redirect( wp_unslash( $redirect ), $url ), $url );
+            }
+            wp_safe_redirect( $url, 301 );
+            exit;
+        }
+        if ( empty( $_GET[$forum_key] ) || !is_string( $_GET[$forum_key] ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Canonicalizing a navigation URL.
             return;
         }
         $forum_slug = sanitize_title( wp_unslash( $_GET[$forum_key] ) );
@@ -169,7 +249,7 @@ class Gravity_Ops_Forum_Router {
         if ( '' === $host ) {
             return home_url( $request_uri );
         }
-        return set_url_scheme( 'http://' . $host . $request_uri );
+        return set_url_scheme( 'https://' . $host . $request_uri );
     }
 
     /**
@@ -380,7 +460,7 @@ class Gravity_Ops_Forum_Router {
             $login_url = apply_filters( 'gofrm_inherit_access_login_url', $addon->get_forum_url( 'profile' ) );
             // Safely get the current full URL including query string.
             $request_uri = ( isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/' );
-            $current_url = set_url_scheme( 'http://' . (( isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '' )) . $request_uri );
+            $current_url = set_url_scheme( 'https://' . (( isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '' )) . $request_uri );
             // Add the current URL as a redirect parameter so users can return here after login.
             $redirect = add_query_arg( 'gofrm_redirect', rawurlencode( $current_url ), $login_url );
             wp_safe_redirect( $redirect );

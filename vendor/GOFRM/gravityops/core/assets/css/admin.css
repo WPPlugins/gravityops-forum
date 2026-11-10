@@ -281,3 +281,46 @@ button.gops-link{background:none;border:0;padding:0;font:inherit;line-height:1.3
 .fs-section .fs-submenu{
     display: none !important;
 }
+
+/* Time-limited product-page campaign; no admin-wide notice hook is used. */
+.gops-admin .gops-bf26-notice { margin: 16px 0; }
+.gops-admin .gops-bf26-dismiss { margin-left: 12px; }
+.gops-admin .gops-bf26-status { color: #b32d2e; }
+
+/* Catalog categories share the dashboard's existing tile grid. */
+.gops-catalog-group {
+	margin: 24px 0;
+}
+
+.gops-catalog-group__title {
+	margin: 0 0 16px;
+}
+
+.gops-catalog-group[hidden],
+.gops-tile[hidden],
+[data-gops-empty][hidden] {
+	display: none;
+}
+
+.gops-newsletter-dismiss {
+	margin-left: 12px;
+}
+
+@media (max-width: 600px) {
+	.gops-admin .gops-header-wrapper,
+	.gops-admin .gops-header__left {
+		flex-wrap: wrap;
+	}
+
+	.gops-admin .gops-header {
+		box-sizing: border-box;
+		flex-basis: 100%;
+		flex-wrap: wrap;
+		gap: 16px;
+		min-width: 0;
+	}
+
+	.gops-admin .gops-title {
+		overflow-wrap: anywhere;
+	}
+}

@@ -7,6 +7,7 @@ use GFAddOn;
 use GFCommon;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 use WP_Error;
+use ReflectionObject;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit; // Exit if accessed directly.
@@ -82,6 +83,57 @@ class AdminShell {
     }
 
     /**
+     * Read a registered page capability for screen-scoped actions.
+     *
+     * @param string $slug Registered page identifier.
+     * @return string
+     */
+    public function page_capability( $slug ) {
+        $capability = is_string( $slug ) && isset( $this->pages[ $slug ] ) ? ( $this->pages[ $slug ]['capability'] ?? 'manage_options' ) : '';
+        return is_string( $capability ) ? $capability : '';
+    }
+
+    /**
+     * Preserve supported older shells' page registrations at provider handover.
+     *
+     * Older releases expose no registration export API. Read only the two known
+     * internal registration arrays during this compatibility bridge.
+     *
+     * @param object $previous Previous shell instance.
+     * @return void
+     */
+    public function inherit_registrations( $previous ) {
+        if ( ! is_object( $previous ) || $previous === $this ) {
+            return;
+        }
+        $reflection = new ReflectionObject( $previous );
+        foreach ( [ 'pages', 'extra_shell_pages' ] as $name ) {
+            if ( ! $reflection->hasProperty( $name ) ) {
+                continue;
+            }
+            $property = $reflection->getProperty( $name );
+            $property->setAccessible( true );
+            $registrations = $property->getValue( $previous );
+            if ( ! is_array( $registrations ) ) {
+                continue;
+            }
+            if ( 'pages' === $name ) {
+                foreach ( $registrations as $slug => $args ) {
+                    if ( ! isset( $this->pages[ $slug ] ) ) {
+                        $this->register_plugin_page( $slug, $args );
+                    }
+                }
+            } else {
+                foreach ( $registrations as $slug ) {
+                    if ( is_string( $slug ) ) {
+                        $this->register_shell_page( $slug );
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * Build standard Freemius link tabs for a given plugin slug.
      *
      * Convention: pages are "{plugin_slug}-account", "{plugin_slug}-affiliation", "{plugin_slug}-pricing".
@@ -132,9 +184,10 @@ class AdminShell {
             ];
         } else {
             $tabs['affiliation'] = [
-				'label' => 'Affiliation',
-				'type'  => 'link',
-				'url'   => 'https://brightleafdigital.io/affiliate/',
+				'label'    => 'Affiliation',
+				'type'     => 'link',
+				'url'      => $this->core->catalog()->suite()['links']['affiliate'] ?? '',
+                'external' => true,
             ];
         }
 
@@ -150,7 +203,12 @@ class AdminShell {
             }
         }
 
-        return $tabs;
+        return array_filter(
+            $tabs,
+            static function ( $tab ) {
+				return ! empty( $tab['url'] );
+			}
+            );
     }
 
     /**
@@ -614,11 +672,11 @@ class AdminShell {
             if ( empty( $url ) ) {
                 continue;
             }
-            echo '<li><a class="gops-link" target="_blank" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></li>';
+            echo '<li><a class="gops-link" target="_blank" rel="noopener noreferrer" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a></li>';
         }
         echo '</ul>';
         echo '<div style="margin-top: 20px;">';
-        echo '<a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=gravity_ops_support' ) ) . '">Grant Support Access</a>';
+        echo '<a class="button button-primary" target="_blank" rel="noopener noreferrer" href="' . esc_url( admin_url( 'admin.php?page=gravity_ops_support' ) ) . '">Grant Support Access</a>';
         echo '</div>';
         echo '</div>';
     }
@@ -629,11 +687,13 @@ class AdminShell {
      * @return array<string,string>
      */
     private function build_help_links() {
-        $links = [
-			'Docs'                   => 'https://brightleafdigital.io/bld-docs/',
-			'Community forum'        => 'https://brightleafdigital.io/community/',
-			'Open a support request' => 'https://brightleafdigital.io/support/',
-			'Join the community'     => 'https://brightleafdigital.io/plugintomember',
+        $suite      = $this->core->catalog()->suite();
+        $navigation = $suite['links'] ?? [];
+        $links      = [
+            'Docs'                   => $navigation['docs'] ?? '',
+            'Ask the community'      => $navigation['community_forum'] ?? '',
+            'Open a support request' => $navigation['support'] ?? '',
+            'Join the community'     => $navigation['join_community'] ?? '',
         ];
 
         $slug = $this->current_help_slug;
@@ -642,6 +702,9 @@ class AdminShell {
         }
 
         $item = $this->core->catalog()->find( $slug );
+        if ( $item && ! empty( $item['community_url'] ) ) {
+            $links['Ask the community'] = $item['community_url'];
+        }
         if ( ! $item || empty( $item['marketing_url'] ) ) {
             return $links;
         }
@@ -662,7 +725,7 @@ class AdminShell {
      * @return string
      */
     public function maybe_render_dashboard_coupon( $content, $item ) {
-        // Folders and Search are free-only, no coupons.
+        // Free products do not advertise premium promotions.
         if ( ! empty( $item['is_free'] ) ) {
             return $content;
         }
@@ -672,14 +735,12 @@ class AdminShell {
             return $content;
         }
 
-        $coupons = $this->core->config()->get_coupon_codes();
-
-        $slug   = $item['slug'] ?? '';
-        $coupon = $coupons[ $slug ] ?? '';
+        $promotion = $item['promotion'] ?? null;
+        $coupon    = is_array( $promotion ) && ! empty( $promotion['enabled'] ) ? $promotion['code'] : '';
 
         if ( $coupon ) {
             $content .= '<div class="gops-tile-coupon" style="margin-top:10px; font-size: 0.7em; color: #2271b1; font-weight: 500;">';
-            $content .= '<p><small>Special Gift: Get 10% Off Premium!</small></p>';
+            $content .= '<p><small>' . esc_html( $promotion['message'] ) . '</small></p>';
             $content .= '<p><small>Use coupon code <code><small>' . esc_html( $coupon ) . '</small></code> at checkout.</small></p>';
             $content .= '</div>';
         }
@@ -698,6 +759,9 @@ class AdminShell {
      * @param array  $args Page configuration.
      */
     public function register_plugin_page( $slug, $args ) {
+        if ( ! is_string( $slug ) || '' === $slug || ! is_array( $args ) ) {
+            return;
+        }
         $defaults = [
             'slug'          => $slug,
             'title'         => $slug,
@@ -810,7 +874,6 @@ class AdminShell {
 
         foreach ( $this->pages as $slug => $args ) {
             // Child pages automatically inherit the parent menu capability unless explicitly provided.
-            $cap = 'manage_options';
             // Ensure parent is registered and capability resolved.
             $this->core->suite_menu()->ensure_parent_menu();
             $cap = $this->core->suite_menu()->get_parent_capability();
@@ -930,6 +993,8 @@ class AdminShell {
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
         add_action( 'wp_ajax_gops_load_doc', [ $this, 'ajax_load_doc' ] );
         add_action( 'wp_ajax_gops_toggle_feed', [ $this, 'ajax_toggle_feed' ] );
+        $this->newsletter()->boot();
+        ( new CampaignNotice( $this->core, $this ) )->boot();
 
         // Initialize TrustedLogin on all page loads (for auth redirects and background tasks).
         $this->core->trusted_login();
@@ -965,7 +1030,7 @@ class AdminShell {
         }
 
         $docs_path = $context['docs_path'];
-        if ( '' === $docs_path || ! is_dir( $docs_path ) ) {
+        if ( ! is_dir( $docs_path ) ) {
             wp_send_json_error( [ 'message' => 'Documentation is not available for this plugin.' ], 404 );
         }
 
@@ -1022,9 +1087,49 @@ class AdminShell {
                 'menu_title'  => 'Support Access',
                 'capability'  => $this->core->suite_menu()->get_parent_capability(),
                 'hide_header' => true,
-                'render'      => [ $this->core->trusted_login(), 'render_support_screen' ],
+                'render'      => [ $this, 'render_support_page' ],
             ]
         );
+    }
+
+    /**
+     * Get the newsletter panel service without registering hooks.
+     *
+     * @return NewsletterPanel
+     */
+    private function newsletter() {
+        return new NewsletterPanel( $this->core, $this );
+    }
+
+    /**
+     * Render local-only catalog diagnostics beside support access.
+     *
+     * @return void
+     */
+    public function render_support_page() {
+        if ( current_user_can( 'manage_options' ) || current_user_can( 'activate_plugins' ) || current_user_can( 'update_plugins' ) ) {
+            $status = $this->core->catalog()->status();
+            GridRenderer::table(
+                [
+					'title'   => 'Catalog status',
+					'columns' => [ 'Property', 'Value' ],
+					'rows'    => [
+						[ 'Endpoint host', $status['host'] ],
+						[ 'State', $status['state'] ],
+						[ 'Signature', $status['signature_state'] ],
+						[ 'Signing key version', null === $status['signing_key_version'] ? 'Unavailable' : (string) $status['signing_key_version'] ],
+						[ 'Signature valid until', $status['signature_expires_at'] ? gmdate( 'Y-m-d H:i:s', $status['signature_expires_at'] ) . ' UTC' : 'Unavailable' ],
+						[ 'Revision', $status['revision'] ],
+						[ 'Cache age (seconds)', null === $status['age'] ? 'Unavailable' : (string) $status['age'] ],
+						[ 'Last success', ! empty( $status['last_success'] ) ? gmdate( 'Y-m-d H:i:s', $status['last_success'] ) . ' UTC' : 'Never' ],
+						[ 'Last failure', ! empty( $status['last_failure'] ) ? gmdate( 'Y-m-d H:i:s', $status['last_failure'] ) . ' UTC' : 'Never' ],
+						[ 'Last error', $status['error_code'] ?? '' ],
+					],
+				]
+                );
+            echo '<button type="button" class="button" data-gops-action="refresh-catalog">Refresh catalog</button>';
+        }
+        $this->core->trusted_login()->render_support_screen();
     }
 
     /**
@@ -1054,6 +1159,8 @@ class AdminShell {
         }
         // Dedicated notices container prevents margin-collapsing into the header
         echo '<div class="gops-notices" aria-live="polite"></div>';
+        ( new CampaignNotice( $this->core, $this ) )->render( $slug );
+        $this->newsletter()->render( $slug );
 
         if ( ! empty( $tabs ) ) {
             echo '<nav class="gops-tabs">';
@@ -1067,7 +1174,7 @@ class AdminShell {
                 $tab_type  = $tab['type'] ?? 'render';
                 $href      = ( 'link' === $tab_type ) ? ( $tab['url'] ?? '#' ) : add_query_arg( 'tab', $id, $base_url );
 
-                echo '<a class="gops-tab' . ( $is_active ? ' is-active' : '' ) . '" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+                echo '<a class="gops-tab' . ( $is_active ? ' is-active' : '' ) . '" target="_blank" rel="noopener noreferrer" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
             }
             echo '</nav>';
         }
@@ -1125,7 +1232,11 @@ class AdminShell {
                 <?php if ( ! empty( $args['links'] ) && is_array( $args['links'] ) ) : ?>
                     <div class="gops-header__right">
                         <?php foreach ( $args['links'] as $label => $url ) : ?>
-                            <a class="gops-link" target="_blank" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
+                            <?php
+                            if ( ! is_string( $url ) || '' === trim( $url ) ) {
+								continue; }
+							?>
+                            <a class="gops-link" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>

@@ -8,6 +8,7 @@ The **Configuration** tab in the GravityOps Forum dashboard is where you set the
 
 -   **Forum Title (Hub)**: The display title for the main forum index page.
 -   **Default**: `Forum Hub`.
+-   **Hub Description**: Optional plain-text meta description for the pretty forum index, also used for Open Graph and Twitter sharing through supported SEO plugins. Leave blank to use “Browse the latest conversations in {hub title}.”
 -   **Example**: This title appears as the main heading when viewing the list of all boards and forums.
 
 ---

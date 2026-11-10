@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussions
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.4
+Stable tag: 1.2.0
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -12,6 +12,8 @@ Turn Gravity Forms entries into a functional forum.
 
 == Description ==
 GravityOps Forum turns Gravity Forms forms and entries into a working forum with categories, forums, topics, and replies, while keeping entries as the canonical data source.
+
+With custom rewrite rules enabled, forum routes use their own page context and return HTTP 404 for missing or inaccessible content. Trashed and spam entries stay hidden. Login and registration forms redirect after submission, and the hub meta description can be set in Configuration.
 
 Paid features include:
 *   **Template Hijacking**: Override default plugin templates within your own WordPress theme.
@@ -22,7 +24,36 @@ Paid features include:
 *   Advanced Role Mapping: Map WordPress roles to specific forum access sets.
 *   Forum Boards: Group forums into logical boards.
 
+== Community Help ==
+
+For how-to questions and examples of what others have built, visit the [GravityOps Help community](https://brightleafdigital.io/community/gravityops-help/).
+
+If you opened a support thread on WordPress.org, continue that conversation there. The community is an additional place for help and ideas.
+
+== External services ==
+
+Your forum content and member data stay on your site.
+
+The plugin connects to outside services only in these cases:
+
+- **GravityOps product catalog.** When an administrator uses the WordPress admin (or shortly afterwards, through WP-Cron), the shared GravityOps library downloads the GravityOps product catalog (names, versions, icons, links and announcements) from brightleafdigital.io, at most about twice a day. The request sends no personal data or site content; like any web request, it reveals your server's IP address.
+- **Newsletter signup.** Only if you choose to subscribe to GravityOps Weekly, the email address you enter is sent to brightleafdigital.io.
+- **Feedback prompts.** Only if you choose to answer the short GravityOps survey or open the review prompt, your answers, or the plugin and version being reviewed, are sent to brightleafdigital.io.
+- **Support access.** Only if you grant BrightLeaf Digital support access, TrustedLogin creates a temporary login and notifies BrightLeaf Digital through TrustedLogin and brightleafdigital.io.
+- **Freemius.** Licensing and updates for the premium version run through Freemius. In the free version, Freemius receives information only if you opt in when activating the plugin: your name and email address, your site's URL, your WordPress, PHP and plugin versions, and plugin events such as activation and deactivation. You can skip the opt-in and the plugin works the same.
+
+BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). TrustedLogin: [Authorized User Terms](https://www.trustedlogin.com/authorized-user-terms/), [Privacy Policy](https://www.trustedlogin.com/privacy-policy/). Freemius: [Terms](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/).
+
 == Changelog ==
+
+= 1.2.0 | Nov 10, 2026 =
+- Added a setting for the forum hub's meta description. Leave it empty to keep the automatic description.
+- Forum pages now load with the correct page context, and missing or private content returns a proper "not found" page. Trashed and spam posts are hidden everywhere, and topics only load under the forum they belong to.
+- Profile pages have their own title and are kept out of search engines.
+- Fixed login and registration forms sometimes showing the default Gravity Forms message instead of the forum's confirmation.
+- New how-to questions now point to the GravityOps Help community.
+- Added an External services section to this readme describing when the plugin connects to outside services.
+- Updated the GravityOps shared library: the GravityOps dashboard now gets its product list, categories, links and announcements from BrightLeaf Digital's signed online catalog, so new tools appear without a plugin update. Free versions offer an optional GravityOps Weekly newsletter signup, seasonal offers can appear on the plugin's settings screen, and updating from the dashboard keeps a network-activated plugin network-active.
 
 = 1.1.4 | Oct 28, 2026 =
 - Forums can require a higher access set to start topics than to view or reply. Leave Start Topics as Same as Forum Access to keep the previous behavior. Administrators can still start topics.
@@ -48,12 +79,3 @@ Paid features include:
 - Closing a survey or review prompt now saves "not interested" immediately without reloading the page.
 - Fixed release packaging so distributed builds include the correct plugin files and dependencies.
 
-= 1.1.0 | Aug 2, 2026 =
-- Added compatibility with Gravity Forms 2.9.31 and newer so mapped field values continue to display correctly in topics and replies.
-- Added a Docs tab so the full plugin documentation is available right inside your WordPress dashboard.
-- The plugin's Gravity Forms settings tab now opens the GravityOps Forum dashboard, and the forum icon now shows on the settings tab and on the Gravity Flow forum step.
-- Refreshed the Help tab with documentation, community, and support links.
-- The Account, Pricing, and Affiliation tabs now only appear when they apply to your license.
-- Improved the GravityOps dashboard with per-plugin icons, correct changelog links, update checks that no longer hold up the page, and a fix for opening a plugin right after activating it.
-- Individual plugin pages are no longer listed in the WordPress admin sidebar; open them from the GravityOps dashboard instead.
-- Updated the core GravityOps library for more reliable support access, interface fixes that are no longer served from a stale cache, and other small fixes.
