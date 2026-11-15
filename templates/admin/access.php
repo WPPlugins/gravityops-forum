@@ -40,6 +40,9 @@ if ( ! defined( 'ABSPATH' ) ) {
             </thead>
             <tbody>
 			<?php
+			// Show role display names; the visitor pseudo-role matches the label in the mapping form below.
+			$role_names              = wp_roles()->get_names();
+			$role_names['anonymous'] = 'Anonymous (Visitor)';
             foreach ( $access_sets as $set ) :
 				$set        = (object) $set;
 				$caps       = json_decode( (string) $set->caps_json, true );
@@ -56,7 +59,7 @@ if ( ! defined( 'ABSPATH' ) ) {
                 <tr>
                     <td><strong><?php echo esc_html( $set->name ); ?></strong></td>
                     <td><?php echo esc_html( implode( ', ', $cap_labels ) ); ?></td>
-                    <td><?php echo esc_html( implode( ', ', $mapped_roles ) ); ?></td>
+                    <td><?php echo esc_html( implode( ', ', array_map( fn( $role ) => $role_names[ $role ] ?? $role, $mapped_roles ) ) ); ?></td>
                 </tr>
 			<?php endforeach; ?>
             </tbody>

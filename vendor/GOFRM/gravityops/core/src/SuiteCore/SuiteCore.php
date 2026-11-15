@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SuiteCore {
 
-	public const VERSION = '2.1.0';
+	public const VERSION = '2.1.1';
 
 	private const STATE_KEY = 'gravityops_suite_core_state';
 

@@ -116,10 +116,15 @@ class ReviewPrompter {
 	/**
 	 * Checks conditions and adds the admin notice if met.
 	 *
+	 * The notice shows once the usage count reaches the threshold or the given number of days has passed
+	 * since the prompter first ran, whichever comes first. The clock starts on the first admin load, so
+	 * installs that predate it start counting from the update.
+	 *
 	 * @param int $current_count The current usage count (e.g., tasks created).
 	 * @param int $threshold     The number to reach before showing the notice (e.g., 50).
+	 * @param int $days          Days since the prompter first ran before showing the notice regardless of usage.
 	 */
-	public function maybe_show_review_request( $current_count, $threshold ) {
+	public function maybe_show_review_request( $current_count, $threshold, $days = 14 ) {
 		if ( ! current_user_can( $this->capability ) ) {
 			return;
 		}
@@ -131,9 +136,26 @@ class ReviewPrompter {
 			return;
 		}
 
-		if ( $current_count >= $threshold ) {
+		if ( (int) $current_count >= (int) $threshold || $this->days_since_start() >= (int) $days ) {
 			$this->render_notice();
 		}
+	}
+
+	/**
+	 * Returns the whole days since the prompter first ran, starting the clock when it has not started yet.
+	 *
+	 * @return int
+	 */
+	private function days_since_start() {
+		$option = $this->prefix . 'review_started_at';
+		$start  = (int) get_option( $option );
+
+		if ( $start <= 0 ) {
+			$start = time();
+			update_option( $option, $start, false );
+		}
+
+		return (int) floor( ( time() - $start ) / DAY_IN_SECONDS );
 	}
 
 	/**
@@ -217,12 +239,12 @@ class ReviewPrompter {
 				data-gops-feedback-prefix="<?= esc_attr( $this->prefix ); ?>"
 				data-gops-feedback-capability="<?= esc_attr( $this->capability ); ?>"
 				data-gops-feedback-nonce="<?= esc_attr( wp_create_nonce( self::dismiss_nonce_action( $this->prefix, $this->capability ) ) ); ?>">
-                <h3>Thank you for using <?php echo esc_html( $plugin_title ); ?>! I noticed you've used it a lot!</h3>
+                <h3>Thank you for using <?php echo esc_html( $plugin_title ); ?>!</h3>
                 <h4>
-                    If you like the plugin and find it helpful, can you do us a big favor and <a
+                    If it has been helpful, could you do us a big favor and <a
                             href="<?php echo esc_url( $url ); ?>"
-                            target="_blank" rel="noreferrer">rate it</a> with ⭐⭐⭐⭐⭐?
-                    It helps us spread the word and boost our motivation.
+                            target="_blank" rel="noopener noreferrer">rate it</a> with ⭐⭐⭐⭐⭐?
+                    It helps other people find the plugin and keeps us motivated.
                 </h4>
                 <form method="post" action="">
                     <input type="hidden" name="<?php echo esc_attr( $nonce_field ); ?>" value="<?php echo esc_attr( $nonce ); ?>">

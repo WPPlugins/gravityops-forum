@@ -81,17 +81,17 @@
         },
         {
             "name": "gravityops/core",
-            "version": "2.1.0",
-            "version_normalized": "2.1.0.0",
+            "version": "2.1.1",
+            "version_normalized": "2.1.1.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:BrightLeaf-Digital/gravityops.git",
-                "reference": "152da75d6a9a3540bd95ef52ca20fb2e77259584"
+                "reference": "67f3c7a021a3859eac448db0737cb8bf11a24257"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/BrightLeaf-Digital/gravityops/zipball/152da75d6a9a3540bd95ef52ca20fb2e77259584",
-                "reference": "152da75d6a9a3540bd95ef52ca20fb2e77259584",
+                "url": "https://api.github.com/repos/BrightLeaf-Digital/gravityops/zipball/67f3c7a021a3859eac448db0737cb8bf11a24257",
+                "reference": "67f3c7a021a3859eac448db0737cb8bf11a24257",
                 "shasum": ""
             },
             "require": {
@@ -102,7 +102,7 @@
             "require-dev": {
                 "phpunit/phpunit": "^9.6"
             },
-            "time": "2026-11-10T14:31:06+00:00",
+            "time": "2026-11-15T18:04:42+00:00",
             "type": "library",
             "installation-source": "source",
             "autoload": {

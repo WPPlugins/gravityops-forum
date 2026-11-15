@@ -127,8 +127,9 @@ if ( !function_exists( 'gofrm_render_forum_tree' ) ) {
                                 </a>
                                 <span class="gofrm-topic-count">
                                     <?php 
-            echo (int) ($topic_counts[(int) $forum['id']] ?? 0);
-            ?> topics
+            $topic_count = (int) ($topic_counts[(int) $forum['id']] ?? 0);
+            echo esc_html( $topic_count . (( 1 === $topic_count ? ' topic' : ' topics' )) );
+            ?>
                                 </span>
                             </div>
                             <p><?php 

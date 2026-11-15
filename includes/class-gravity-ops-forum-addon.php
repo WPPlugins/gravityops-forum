@@ -129,6 +129,20 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     private $prefix = self::PREFIX;
 
     /**
+     * Per-site custom table names, without the blog prefix.
+     *
+     * @var string[]
+     */
+    private const SITE_TABLES = [
+        'subscription'    => 'gf_forum_subscriptions',
+        'board'           => 'gf_forum_board',
+        'forum'           => 'gf_forum_forum',
+        'access'          => 'gf_forum_access',
+        'access_map'      => 'gf_forum_access_map',
+        'form_assignment' => 'gf_forum_form_assignment',
+    ];
+
+    /**
      * Whether we are currently processing a registration form.
      *
      * @var bool
@@ -507,6 +521,13 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             [$this, 'grant_forum_caps'],
             10,
             3
+        );
+        // Drop this add-on's tables along with a deleted multisite site.
+        add_filter(
+            'wpmu_drop_tables',
+            [$this, 'add_site_tables_to_drop'],
+            10,
+            2
         );
         // Initialize the repository. Starting with Entry-based repository for Phase 1.
         if ( !$this->repository ) {
@@ -3296,7 +3317,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_subscription_table_name() {
         global $wpdb;
-        return $wpdb->prefix . 'gf_forum_subscriptions';
+        return $wpdb->prefix . self::SITE_TABLES['subscription'];
     }
 
     /**
@@ -3306,7 +3327,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_board_table_name() {
         global $wpdb;
-        return $wpdb->prefix . 'gf_forum_board';
+        return $wpdb->prefix . self::SITE_TABLES['board'];
     }
 
     /**
@@ -3466,7 +3487,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_forum_table_name() {
         global $wpdb;
-        return $wpdb->prefix . 'gf_forum_forum';
+        return $wpdb->prefix . self::SITE_TABLES['forum'];
     }
 
     /**
@@ -3476,7 +3497,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_access_table_name() {
         global $wpdb;
-        return $wpdb->prefix . 'gf_forum_access';
+        return $wpdb->prefix . self::SITE_TABLES['access'];
     }
 
     /**
@@ -3486,7 +3507,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_access_map_table_name() {
         global $wpdb;
-        return $wpdb->prefix . 'gf_forum_access_map';
+        return $wpdb->prefix . self::SITE_TABLES['access_map'];
     }
 
     /**
@@ -3496,7 +3517,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_form_assignment_table_name() {
         global $wpdb;
-        return $wpdb->prefix . 'gf_forum_form_assignment';
+        return $wpdb->prefix . self::SITE_TABLES['form_assignment'];
     }
 
     /**
@@ -3641,6 +3662,25 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     }
 
     /**
+     * Adds this add-on's per-site tables to the list WordPress drops when a multisite site is deleted.
+     *
+     * @param string[] $tables  Table names WordPress will drop.
+     * @param int      $site_id ID of the site being deleted.
+     * @return string[]
+     */
+    public function add_site_tables_to_drop( $tables, $site_id ) {
+        if ( !is_array( $tables ) ) {
+            return $tables;
+        }
+        global $wpdb;
+        $blog_prefix = $wpdb->get_blog_prefix( (int) $site_id );
+        foreach ( self::SITE_TABLES as $table ) {
+            $tables[] = $blog_prefix . $table;
+        }
+        return $tables;
+    }
+
+    /**
      * Uninstall cleanup: drop custom tables, delete options and clear forum entry meta.
      */
     public function uninstall() {
@@ -3664,6 +3704,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         delete_option( "{$this->prefix}rewrites_enabled" );
         delete_option( "{$this->prefix}flush_rewrite" );
         delete_option( "{$this->prefix}rating_asked" );
+        delete_option( "{$this->prefix}review_started_at" );
         delete_option( "{$this->prefix}topic_access_schema" );
         // Best-effort cleanup of forum entry meta keys.
         $meta_table = $wpdb->prefix . 'gf_entry_meta';
