@@ -1,3 +1,4 @@
+/* global gofrmFrontend */
 jQuery(document).ready(function ($) {
 	// New Topic toggle
 	$('.gofrm-button-new-topic').on('click', function (e) {
@@ -52,7 +53,8 @@ jQuery(document).ready(function ($) {
 
 		if (action === 'delete') {
 			if (
-				!confirm(
+				// eslint-disable-next-line no-alert -- Intentional delete confirmation.
+				!window.confirm(
 					'Are you sure you want to delete this topic? This cannot be undone.'
 				)
 			) {
@@ -83,7 +85,9 @@ jQuery(document).ready(function ($) {
 							const $container = $btn.closest(
 								'.gravityops-forum-topic'
 							);
-							const isModerator = $container.find('.gofrm-moderation-controls').length > 0;
+							const isModerator =
+								$container.find('.gofrm-moderation-controls')
+									.length > 0;
 							$container
 								.find('.gofrm-locked-message')
 								.toggleClass(
@@ -109,12 +113,14 @@ jQuery(document).ready(function ($) {
 						location.reload();
 					}
 				} else {
-					alert('Error: ' + response.data);
+					// eslint-disable-next-line no-alert -- Intentional error feedback.
+					window.alert('Error: ' + response.data);
 					$btn.prop('disabled', false).css('opacity', '1');
 				}
 			}
 		).fail(function () {
-			alert('AJAX error');
+			// eslint-disable-next-line no-alert -- Intentional error feedback.
+			window.alert('AJAX error');
 			$btn.prop('disabled', false).css('opacity', '1');
 		});
 	});
@@ -126,7 +132,10 @@ jQuery(document).ready(function ($) {
 		const action = $btn.data('action');
 
 		if (action === 'delete') {
-			if (!confirm('Are you sure you want to delete this reply?')) {
+			if (
+				// eslint-disable-next-line no-alert -- Intentional delete confirmation.
+				!window.confirm('Are you sure you want to delete this reply?')
+			) {
 				return;
 			}
 		}
@@ -152,12 +161,14 @@ jQuery(document).ready(function ($) {
 						location.reload();
 					}
 				} else {
-					alert('Error: ' + response.data);
+					// eslint-disable-next-line no-alert -- Intentional error feedback.
+					window.alert('Error: ' + response.data);
 					$btn.prop('disabled', false).css('opacity', '1');
 				}
 			}
 		).fail(function () {
-			alert('AJAX error');
+			// eslint-disable-next-line no-alert -- Intentional error feedback.
+			window.alert('AJAX error');
 			$btn.prop('disabled', false).css('opacity', '1');
 		});
 	});
@@ -228,11 +239,13 @@ jQuery(document).ready(function ($) {
 					$wrapper.remove();
 					$post.removeClass('gofrm-is-editing');
 				} else {
-					alert('Error: ' + response.data);
+					// eslint-disable-next-line no-alert -- Intentional error feedback.
+					window.alert('Error: ' + response.data);
 					$saveBtn.prop('disabled', false).text('Save');
 				}
 			}).fail(function () {
-				alert('AJAX error');
+				// eslint-disable-next-line no-alert -- Intentional error feedback.
+				window.alert('AJAX error');
 				$saveBtn.prop('disabled', false).text('Save');
 			});
 		});
@@ -276,12 +289,14 @@ jQuery(document).ready(function ($) {
 						$btn.removeClass('gofrm-is-subscribed');
 					}
 				} else {
-					alert('Error: ' + response.data);
+					// eslint-disable-next-line no-alert -- Intentional error feedback.
+					window.alert('Error: ' + response.data);
 				}
 				$btn.prop('disabled', false).css('opacity', '1');
 			}
 		).fail(function () {
-			alert('AJAX error');
+			// eslint-disable-next-line no-alert -- Intentional error feedback.
+			window.alert('AJAX error');
 			$btn.prop('disabled', false).css('opacity', '1');
 		});
 	});

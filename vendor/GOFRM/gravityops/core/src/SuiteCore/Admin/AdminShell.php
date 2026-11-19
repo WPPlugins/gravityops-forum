@@ -192,6 +192,8 @@ class AdminShell {
         }
 
         if ( is_object( $freemius ) ) {
+            $this->remove_freemius_tabs_capture( $freemius );
+
             if ( method_exists( $freemius, 'is_registered' ) && ! $freemius->is_registered() ) {
                 unset( $tabs['account'] );
             }
@@ -209,6 +211,26 @@ class AdminShell {
 				return ! empty( $tab['url'] );
 			}
             );
+    }
+
+    /**
+     * Stop Freemius from capturing and injecting its own settings-page tabs.
+     *
+     * Suite plugins use `navigation => tabs`, which makes Freemius look up the plugin's admin menu
+     * entry to recognise the settings page. Suite pages are registered without a visible menu item,
+     * so that lookup fails and Freemius raises "Trying to access array offset on false" warnings
+     * on settings and Account page loads. The capture never matched for the same reason, and the
+     * suite hides Freemius's native tabs and renders its own, so removing these hooks changes
+     * nothing the user sees.
+     *
+     * @param object $freemius Freemius SDK instance.
+     *
+     * @return void
+     */
+    private function remove_freemius_tabs_capture( $freemius ) {
+        remove_action( 'admin_footer', [ $freemius, '_tabs_capture' ] );
+        remove_action( 'admin_footer', [ $freemius, '_add_freemius_tabs' ], 11 );
+        remove_action( 'admin_enqueue_scripts', [ $freemius, '_store_tabs_styles' ], 9999999 );
     }
 
     /**
@@ -882,7 +904,7 @@ class AdminShell {
                 $cap = $args['capability'];
             }
 
-            add_submenu_page(
+            $hook = add_submenu_page(
                 empty( $args['show_in_menu'] ) ? null : SuiteMenu::MENU_SLUG,
                 $args['title'] ?? $slug,
                 $args['menu_title'] ?? ( $args['title'] ?? $slug ),
@@ -892,6 +914,35 @@ class AdminShell {
                     $this->render_page( $slug, $args );
                 }
             );
+
+            if ( $hook && empty( $args['show_in_menu'] ) ) {
+                $page_title = (string) ( $args['title'] ?? $slug );
+                add_action(
+                    'load-' . $hook,
+                    static function () use ( $page_title ) {
+                        self::set_hidden_page_title( $page_title );
+                    }
+                );
+            }
+        }
+    }
+
+    /**
+     * Give a hidden admin page the title WordPress cannot find for it.
+     *
+     * A page registered without a parent has no menu entry, so get_admin_page_title() leaves
+     * the global title null. admin-header.php then passes null to strip_tags(), which raises a
+     * deprecation notice on PHP 8.1+, and the browser tab shows no page name.
+     *
+     * @param string $page_title Page title.
+     *
+     * @return void
+     */
+    private static function set_hidden_page_title( $page_title ) {
+        global $title;
+
+        if ( empty( $title ) ) {
+            $title = $page_title; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress reads this global to title the admin screen; it is empty for hidden pages.
         }
     }
 

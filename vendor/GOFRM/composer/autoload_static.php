@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInit9e1d42e134852f27472c5b504b589524
+class ComposerStaticInitb540ea19d801dcf8e24ef9a00ee25b80
 {
     public static $files = array (
         'aaf8029d4c24a163ec29888953a8eb3b' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -70,9 +70,12 @@ class ComposerStaticInit9e1d42e134852f27472c5b504b589524
         'GOFRM\\Dflydev\\DotAccessData\\Exception\\InvalidPathException' => __DIR__ . '/..' . '/dflydev/dot-access-data/src/Exception/InvalidPathException.php',
         'GOFRM\\Dflydev\\DotAccessData\\Exception\\MissingPathException' => __DIR__ . '/..' . '/dflydev/dot-access-data/src/Exception/MissingPathException.php',
         'GOFRM\\Dflydev\\DotAccessData\\Util' => __DIR__ . '/..' . '/dflydev/dot-access-data/src/Util.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Abilities\\AbilityGroup' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Abilities/AbilityGroup.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Abilities\\AbilityRegistrar' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Abilities/AbilityRegistrar.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\AdminAssetHelper' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/AdminAssetHelper.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\AdminShell' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/AdminShell.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\CampaignNotice' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/CampaignNotice.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\DefaultCapability' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/DefaultCapability.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\DocsRenderer' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/DocsRenderer.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\GridRenderer' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/GridRenderer.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\NewsletterPanel' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/NewsletterPanel.php',
@@ -525,9 +528,9 @@ class ComposerStaticInit9e1d42e134852f27472c5b504b589524
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit9e1d42e134852f27472c5b504b589524::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit9e1d42e134852f27472c5b504b589524::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit9e1d42e134852f27472c5b504b589524::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitb540ea19d801dcf8e24ef9a00ee25b80::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitb540ea19d801dcf8e24ef9a00ee25b80::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitb540ea19d801dcf8e24ef9a00ee25b80::$classMap;
 
         }, null, ClassLoader::class);
     }

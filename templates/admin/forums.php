@@ -11,6 +11,12 @@ if ( !defined( 'ABSPATH' ) ) {
 /** Forums. @var array $forums */
 /** Access sets. @var array $access_sets */
 /** Slug. @var string $addon_slug */
+/** Status preset for forums whose access set has audience keys, '' for none. @var string $private_status */
+// Sets with audience keys say so, so the effect of choosing one is visible.
+$access_labels = [];
+foreach ( $access_sets as $access_set ) {
+    $access_labels[$access_set['id']] = $access_set['name'] . (( $access_set['audience_keys'] ? ' (private: ' . implode( ', ', $access_set['audience_keys'] ) . ')' : '' ));
+}
 ?>
 <div class="gops-card">
     <div style="margin-bottom:20px;">
@@ -61,8 +67,10 @@ foreach ( $access_sets as $set ) {
     ?>
                         <option value="<?php 
     echo esc_attr( $set->id );
-    ?>"><?php 
-    echo esc_html( $set->name );
+    ?>"<?php 
+    echo ( $private_status && $set->audience_keys ? ' data-gofrm-private-status="' . esc_attr( $private_status ) . '"' : '' );
+    ?>><?php 
+    echo esc_html( $access_labels[$set->id] );
     ?></option>
 					<?php 
 }
@@ -81,7 +89,7 @@ foreach ( $access_sets as $set ) {
                         <option value="<?php 
     echo esc_attr( $set->id );
     ?>"><?php 
-    echo esc_html( $set->name );
+    echo esc_html( $access_labels[$set->id] );
     ?></option>
                     <?php 
 }
@@ -204,7 +212,7 @@ if ( empty( $forums ) ) {
             ?>" <?php 
             selected( $forum->access_id, $set->id );
             ?>><?php 
-            echo esc_html( $set->name );
+            echo esc_html( $access_labels[$set->id] );
             ?></option>
                                         <?php 
         }
@@ -230,7 +238,7 @@ if ( empty( $forums ) ) {
             ?>" <?php 
             selected( $forum->topic_access_id ?? 0, $set->id );
             ?>><?php 
-            echo esc_html( $set->name );
+            echo esc_html( $access_labels[$set->id] );
             ?></option>
                                         <?php 
         }

@@ -11,6 +11,7 @@ if ( !defined( 'ABSPATH' ) ) {
 /** Assignments. @var array $assignments */
 /** Boards. @var array $boards */
 /** Forums. @var array $forums */
+/** Premium feed/assignment reconciliation report, or null. @var array|null $sync_report */
 $form_config = $addon->get_form_config();
 $forms = GFAPI::get_forms();
 usort( $forms, function ( $a, $b ) {
@@ -33,6 +34,10 @@ if ( 'assignment_saved' === $message ) {
     ?>
 		<div class="notice notice-success inline"><p>Assignment deleted successfully.</p></div>
 		<?php 
+} elseif ( 'feed_recreated' === $message ) {
+    ?>
+		<div class="notice notice-success inline"><p>Feed recreated.</p></div>
+		<?php 
 } elseif ( 'assignment_error' === $message ) {
     $error_code = ( isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : '' );
     // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -49,6 +54,8 @@ if ( 'assignment_saved' === $message ) {
         $error_message = 'The same form assigned to the same type in different contexts must have identical field mappings.';
     } elseif ( 'duplicate_entity_assignment' === $error_code ) {
         $error_message = 'An assignment for this entity type and form type already exists.';
+    } elseif ( 'feed_recreate_failed' === $error_code ) {
+        $error_message = 'The feed could not be recreated.';
     } else {
         foreach ( $form_config as $form_type => $c ) {
             foreach ( $c['mappings'] as $key => $me ) {
@@ -63,6 +70,50 @@ if ( 'assignment_saved' === $message ) {
 		<div class="notice notice-error inline"><p><?php 
     echo esc_html( $error_message );
     ?></p></div>
+	<?php 
+}
+?>
+
+	<?php 
+if ( $sync_report && ($sync_report['created_assignments'] || $sync_report['created_feeds'] || $sync_report['updated'] || $sync_report['unlinked'] || $sync_report['problems']) ) {
+    $sync_parts = array_filter( [
+        ( $sync_report['created_assignments'] ? $sync_report['created_assignments'] . ' assignment(s) created from feeds' : '' ),
+        ( $sync_report['created_feeds'] ? $sync_report['created_feeds'] . ' feed(s) created for assignments' : '' ),
+        ( $sync_report['updated'] ? $sync_report['updated'] . ' assignment(s) updated from changed feeds' : '' ),
+        ( $sync_report['unlinked'] ? $sync_report['unlinked'] . ' assignment(s) whose feed was deleted outside the Forum' : '' )
+    ] );
+    ?>
+		<div class="notice <?php 
+    echo esc_attr( ( $sync_report['problems'] ? 'notice-warning' : 'notice-info' ) );
+    ?> inline is-dismissible gofrm-sync-notice">
+			<?php 
+    if ( $sync_parts ) {
+        ?>
+				<p><strong>Feeds and assignments synced:</strong> <?php 
+        echo esc_html( implode( '; ', $sync_parts ) );
+        ?>.</p>
+			<?php 
+    }
+    ?>
+			<?php 
+    if ( $sync_report['problems'] ) {
+        ?>
+				<p><strong>Not synced:</strong></p>
+				<ul class="gofrm-sync-problems">
+					<?php 
+        foreach ( $sync_report['problems'] as $problem ) {
+            ?>
+						<li><?php 
+            echo esc_html( $problem );
+            ?></li>
+					<?php 
+        }
+        ?>
+				</ul>
+			<?php 
+    }
+    ?>
+		</div>
 	<?php 
 }
 ?>
@@ -211,6 +262,8 @@ if ( empty( $assignments ) ) {
         ?>
                     <?php 
         $form = GFAPI::get_form( $asgn['form_id'] );
+        $delete_confirm = 'Are you sure?';
+        $feed_state = null;
         $meta = ( json_decode( $asgn['meta_json'], true ) ?: [] );
         $context_label = ucfirst( $asgn['entity_type'] );
         if ( 'board' === $asgn['entity_type'] ) {
@@ -285,8 +338,42 @@ if ( empty( $assignments ) ) {
         ?>'>Edit</a> |
                             <a href="<?php 
         echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . Gravity_Ops_Forum_Addon::PREFIX . 'delete_form_assignment&id=' . $asgn['id'] ), Gravity_Ops_Forum_Addon::PREFIX . 'delete_form_assignment' ) );
-        ?>" class="gofrm-delete-link" style="color:red;" onclick="return confirm('Are you sure?')">Delete</a>
+        ?>" class="gofrm-delete-link" style="color:red;" data-gofrm-confirm="<?php 
+        echo esc_attr( $delete_confirm );
+        ?>">Delete</a>
 							<?php 
+        if ( $feed_state ) {
+            ?>
+								<?php 
+            if ( $feed_state['url'] ) {
+                ?>
+									| <a href="<?php 
+                echo esc_url( $feed_state['url'] );
+                ?>" target="_blank" rel="noopener noreferrer">View Feed</a>
+									<?php 
+                if ( $feed_state['inactive'] ) {
+                    ?>
+										<span class="gofrm-feed-badge gofrm-feed-badge-inactive" title="Premium does not create forum content from this form for this target while the feed is inactive.">Feed inactive</span>
+									<?php 
+                }
+                ?>
+								<?php 
+            } elseif ( $feed_state['missing'] ) {
+                ?>
+									<div class="gofrm-error-message gofrm-feed-badge-missing">
+										Feed deleted outside the Forum.
+										<a href="<?php 
+                echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . Gravity_Ops_Forum_Addon::PREFIX . 'recreate_assignment_feed&id=' . $asgn['id'] ), Gravity_Ops_Forum_Addon::PREFIX . 'recreate_assignment_feed' ) );
+                ?>" class="button button-small">Recreate feed</a>
+										<a href="<?php 
+                echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . Gravity_Ops_Forum_Addon::PREFIX . 'delete_form_assignment&id=' . $asgn['id'] ), Gravity_Ops_Forum_Addon::PREFIX . 'delete_form_assignment' ) );
+                ?>" class="button button-small" data-gofrm-confirm="Delete this assignment? The form stops creating forum content for this target.">Delete assignment</a>
+									</div>
+								<?php 
+            }
+            ?>
+							<?php 
+        }
         ?>
                         </td>
                     </tr>

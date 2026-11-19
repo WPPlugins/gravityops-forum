@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -18,15 +18,19 @@ GravityOps Forum is a community forum built on Gravity Forms for site owners who
 | Boards, forums, topics, and replies from your own Gravity Forms | Yes | Yes |
 | Topic tags | Yes | Yes |
 | Active, Private, Hidden, and Draft status for boards and forums | Yes | Yes |
-| Access sets (view, post, reply, edit own, moderate) mapped to WordPress roles, including logged-out visitors | Yes | Yes |
+| Create and edit access sets (view, post, reply, edit own, moderate) and map them to WordPress roles, including logged-out visitors | Yes | Yes |
 | Separate access level for starting topics | Yes | Yes |
 | Front-end login, registration, and profile forms built with Gravity Forms | Yes | Yes |
 | Front-end moderation: lock, sticky, edit, and delete | Yes | Yes |
 | Different topic and reply forms per board or forum | Yes | Yes |
 | Shortcodes, pretty URLs, menu links, SEO titles, and Yoast SEO / Rank Math sitemaps | Yes | Yes |
-| Nested forums (sub-forums) | No | Yes |
+| Import forums, topics, and replies from bbPress (on this site or from a WordPress export file) or wpForo (on this site, any board) | Yes | Yes |
+| Choose which user each imported author's posts belong to | No | Yes |
+| Nested forums (sub-forums), including keeping bbPress and wpForo sub-forums nested on import | No | Yes |
 | Extra form fields shown in topics and replies | No | Yes |
 | Gravity Forms feeds with conditional logic for creating topics, replies, logins, and registrations | No | Yes |
+| Create feeds from the form's Feeds screen, kept in sync with Form Assignments | No | Yes |
+| Private audiences (client or course forums) and all-forums moderator sets | No | Yes |
 | Several forms of the same type per board or forum, or one form used for several types | No | Yes |
 | Follow forums and topics, "My Subscriptions" on the profile page | No | Yes |
 | "New Forum Topic" and "New Forum Reply" notification events with forum merge tags | No | Yes |
@@ -40,21 +44,23 @@ You build the topic and reply forms in Gravity Forms, using any fields, conditio
 
 Members are regular WordPress users. A registration form you map in the plugin creates a WordPress user with the Subscriber role and logs them in; a login form signs existing users in. What each role can do is set by access sets on the Access tab.
 
-GravityOps Forum requires Gravity Forms. It does not use bbPress or BuddyPress.
+GravityOps Forum requires Gravity Forms. It does not use bbPress, wpForo or BuddyPress. If you are moving from bbPress or wpForo, the Import tab brings your forums, topics, and replies across, even after the old forum plugin is deactivated.
 
 == Features ==
 
 * **Boards and forums:** group forums into boards and set each one's status and topics per page.
 * **Topics and replies from Gravity Forms:** map a topic form (title, content, tags) and a reply form (content) globally or per board or forum.
-* **Access control:** create access sets with view, post, reply, edit own, and moderate permissions, map them to WordPress roles (including logged-out visitors), and assign them to forums. A forum can require a higher access set to start topics than to read or reply.
+* **Access control:** create, edit, and delete access sets with view, post, reply, edit own, and moderate permissions, map them to WordPress roles (including logged-out visitors), and assign them to forums. A forum can require a higher access set to start topics than to read or reply. Access sets and role mappings are also available as WordPress abilities for the REST API and AI assistants.
 * **Front-end accounts:** login, registration, and profile editing through Gravity Forms forms you map.
 * **Moderation:** moderators can lock, sticky, edit, and delete topics and edit or delete replies from the front end. Authors with "edit own" can edit and delete their own posts and lock their own topics. Deleted posts go to the Gravity Forms trash, and trashed or spam entries are hidden from the forum.
 * **Display:** `[gofrm_index]`, `[gofrm_forum]`, `[gofrm_topic]`, and `[gofrm_profile]` shortcodes, optional pretty URLs under a base slug you choose, optional avatars, and Forum index, Profile, and Logout menu links.
 * **SEO:** forum pages get their own titles, descriptions, and canonical URLs; missing or inaccessible content returns a 404; public forums and topics are added to Yoast SEO and Rank Math sitemaps; profile pages are kept out of search results.
+* **Import from bbPress or wpForo:** preview, then import forums, topics, and replies from bbPress on this site, a WordPress export (WXR) file, or any wpForo board on this site. Dates, authors, tags, sticky topics, and closed topics are kept, wpForo attachment links are carried over, nothing is emailed during the import, and running it again skips anything already imported. On Premium, choose the user for each source author. Also available as WordPress abilities for the REST API and AI assistants.
 * **Styling:** the stylesheet uses `gofrm-` classes and CSS custom properties (such as `--gofrm-primary`) you can override from your theme.
 * **Nested forums (Premium):** create sub-forums under a parent forum.
 * **Additional fields (Premium):** show other fields from the topic or reply form under the post.
-* **Feeds (Premium):** create topics, replies, logins, and registrations through Gravity Forms feeds with conditional logic.
+* **Feeds (Premium):** create topics, replies, logins, and registrations through Gravity Forms feeds with conditional logic. Create a feed from the form's Feeds screen or from the Forms tab; the feed and its Form Assignment stay in sync, and deleting either removes the other.
+* **Private audiences (Premium):** give an access set audience keys to make forums private to one client, course, or group, and mark staff moderator sets "Applies to all forums" so they reach every private forum. The `gofrm/create-private-forum` ability creates the role, access set, and private forum in one step.
 * **Following and notifications (Premium):** members follow forums and topics, new topic authors follow their topic automatically, and Gravity Forms notifications can be sent on new topics and replies using forum merge tags.
 * **Gravity Flow (Premium):** a "Create Forum Entity" workflow step, so a post can be approved before it appears.
 * **Template overrides (Premium):** copy `archive-forum.php`, `single-forum.php`, `single-topic.php`, or `profile.php` into a `gravityops-forum` folder in your theme to change the markup.
@@ -119,6 +125,17 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.0 | Nov 19, 2026 =
+- New importer: bring forums, topics, replies and tags over from bbPress, wpForo or a bbPress export file, keeping dates, sticky and closed topics, guest posts and posts awaiting approval. Imports run in batches you can pause, resume or cancel, and running one again skips content already imported. Available in the free version.
+- Pro: choose which existing user each imported author's posts are credited to.
+- Access sets can now apply to all forums, and private forums can be limited to chosen audiences.
+- Forum feeds and access-set assignments now stay in sync. If a feed is deleted elsewhere, its assignment offers to recreate or remove it, and assignments are removed when their form is deleted.
+- AI assistants and the REST API can now list forums, create private forums and run imports.
+- Fixed an error in the free version when saving a feed's settings.
+- Topic links that name only the topic no longer show "Page not found".
+- Developers: custom forum repository classes must add the new repository interface methods for access sets and feed-created topics and replies.
+- Updated the GravityOps shared library: the optional feedback survey also reaches administrators on sites without Gravity Forms, dashboard actions show a readable message if something fails, and a warning on GravityOps admin pages is fixed.
+
 = 1.2.1 | Nov 15, 2026 =
 - The forum index now says "1 topic" instead of "1 topics".
 - The Access tab now lists role names such as Subscriber, Editor and Anonymous (Visitor) instead of internal role IDs.
@@ -148,10 +165,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 = 1.1.3 | Oct 25, 2026 =
 - Improved additional-field display across older and newer Gravity Forms versions.
 - Updated the GravityOps shared library with clearer premium update requirements, more consistent dashboard navigation and review prompts, corrected Code Snippet Manager links, and more reliable admin table display.
-
-= 1.1.2 | Oct 11, 2026 =
-- Fixed the forum not registering with the GravityOps dashboard in distributed builds.
-- Forum form buttons now keep their branded styling on Gravity Forms 3.0.
-- Updated Freemius SDK to the latest version.
-- Tested with WordPress 7.1.
-- Updated the GravityOps shared library to 2.0.11, bringing a consistent Feeds screen across the suite, more reliable feed activation toggles and feed links, the Docs tab placed before Help, dashboard links that open in a new tab, and updated third-party components.

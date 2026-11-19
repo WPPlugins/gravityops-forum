@@ -121,9 +121,11 @@ interface Gravity_Ops_Forum_Repository {
 	 * @param array $entry     The entry data.
 	 * @param array $form      The form data.
 	 * @param array $feed_meta Optional feed meta mapping.
+	 * @param array $args      Optional. 'skip_permissions' (bool) skips the forum ACL check; only for
+	 *                         trusted server-side callers that have checked capabilities themselves.
 	 * @return int|WP_Error
 	 */
-	public function create_topic_from_entry( $entry, $form, $feed_meta = [] );
+	public function create_topic_from_entry( $entry, $form, $feed_meta = [], $args = [] );
 
 	/**
 	 * Create a post from a Gravity Forms entry.
@@ -131,9 +133,21 @@ interface Gravity_Ops_Forum_Repository {
 	 * @param array $entry     The entry data.
 	 * @param array $form      The form data.
 	 * @param array $feed_meta Optional feed meta mapping.
+	 * @param array $args      Optional. 'skip_permissions' (bool) skips the forum ACL and locked-topic
+	 *                         checks; only for trusted server-side callers that have checked capabilities
+	 *                         themselves. 'last_post_at' sets the topic's last post time: absent or null
+	 *                         writes the current site time, a string is written as given, false skips it.
 	 * @return int|WP_Error
 	 */
-	public function create_post_from_entry( $entry, $form, $feed_meta = [] );
+	public function create_post_from_entry( $entry, $form, $feed_meta = [], $args = [] );
+
+	/**
+	 * Set a topic's last post time from its latest active reply, or from the topic itself.
+	 *
+	 * @param int $topic_id The topic ID.
+	 * @return bool
+	 */
+	public function refresh_topic_last_post_at( $topic_id );
 
 	/**
 	 * Capture forum or topic context from the current request and save it to entry meta.
@@ -228,19 +242,80 @@ interface Gravity_Ops_Forum_Repository {
 	public function delete_forum( $id );
 
 	/**
-	 * Get all access sets.
+	 * Get all access sets, built-in sets first, then by name.
+	 *
+	 * Each set is normalized: id, slug, name, is_builtin, all_forums, permissions (the five built-in
+	 * permissions as booleans), audience_keys (every other enabled key) and caps_json.
 	 *
 	 * @return array
 	 */
 	public function get_access_sets();
 
 	/**
-	 * Get a single access set.
+	 * Get a single access set, normalized like get_access_sets().
 	 *
 	 * @param int $id The access set ID.
 	 * @return array|null
 	 */
 	public function get_access_set( $id );
+
+	/**
+	 * Get a single access set by its slug, normalized like get_access_sets().
+	 *
+	 * @param string $slug The access set slug.
+	 * @return array|null
+	 */
+	public function get_access_set_by_slug( $slug );
+
+	/**
+	 * Validate access set input without saving it.
+	 *
+	 * @param array $data    Input: name, slug?, permissions, audience_keys?, all_forums?.
+	 * @param int   $id      The set being updated, or 0 to create one.
+	 * @param array $options 'allow_premium' (bool): whether audience keys and all_forums may change.
+	 * @return array|WP_Error Normalized values.
+	 */
+	public function validate_access_set( $data, $id = 0, $options = [] );
+
+	/**
+	 * Create or update an access set.
+	 *
+	 * @param array $data    Input: id? (update when set), name, slug?, permissions, audience_keys?, all_forums?.
+	 * @param array $options 'allow_premium' (bool), set by the caller from the plan check.
+	 * @return int|WP_Error The access set ID.
+	 */
+	public function save_access_set( $data, $options = [] );
+
+	/**
+	 * Delete an access set and its role mappings. Refused for built-in sets and sets forums use.
+	 *
+	 * @param int $id The access set ID.
+	 * @return true|WP_Error
+	 */
+	public function delete_access_set( $id );
+
+	/**
+	 * Get the forums and roles that use an access set.
+	 *
+	 * @param int $id The access set ID.
+	 * @return array{forums: array<int,array{id:int,name:string,board_id:int,as:string}>, roles: string[]}
+	 */
+	public function get_access_set_usage( $id );
+
+	/**
+	 * Remove a role's access set mapping.
+	 *
+	 * @param string $role The WP role, or "anonymous".
+	 * @return bool
+	 */
+	public function unmap_role( $role );
+
+	/**
+	 * Get every role's mapped access set.
+	 *
+	 * @return array<string,int> Role => access set ID.
+	 */
+	public function get_role_access_map();
 
 	/**
 	 * Check if any of the roles have access to the access set.
@@ -252,11 +327,11 @@ interface Gravity_Ops_Forum_Repository {
 	public function check_user_role_access( $roles, $access_id );
 
 	/**
-	 * Map a WP role to an access set.
+	 * Map a WP role to an access set, replacing the role's current mapping.
 	 *
-	 * @param string $role      The WP role.
+	 * @param string $role      The WP role, or "anonymous" for visitors.
 	 * @param int    $access_id The access set ID.
-	 * @return bool
+	 * @return true|WP_Error
 	 */
 	public function map_role_to_access( $role, $access_id );
 

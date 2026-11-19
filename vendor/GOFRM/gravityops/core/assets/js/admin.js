@@ -93,9 +93,15 @@
 			return resp.responseJSON.data.message || fallback;
 		}
 		if (resp && resp.responseText) {
-			return resp.responseText.trim() === '-1'
-				? 'Security check failed. Refresh and try again.'
-				: resp.responseText;
+			const text = resp.responseText.trim();
+			if (text === '-1') {
+				return 'Security check failed. Refresh and try again.';
+			}
+			// A PHP fatal returns WordPress's HTML "critical error" page, not JSON.
+			if (text.startsWith('<') || resp.status >= 500) {
+				return 'The server ran into an error before it could finish. Reload the page to see the current status, and check the site error log for details.';
+			}
+			return text;
 		}
 		return fallback;
 	}

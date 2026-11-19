@@ -52,7 +52,7 @@ class SurveyPrompter {
 	private SuiteCore $core;
 
 	/**
-	 * Capability required to use the survey.
+	 * Capability required to use the survey. Empty means the suite default.
 	 *
 	 * @var string
 	 */
@@ -83,11 +83,11 @@ class SurveyPrompter {
 	 * SurveyPrompter constructor.
 	 *
 	 * @param SuiteCore $core       SuiteCore instance.
-	 * @param string    $capability Capability required to use the survey.
+	 * @param string    $capability Capability required to use the survey. Empty uses the suite default.
 	 * @param string    $endpoint   Survey submission endpoint.
 	 * @param int       $delay      Delay before showing the survey.
 	 */
-	public function __construct( SuiteCore $core, string $capability = 'gform_full_access', string $endpoint = '', int $delay = 5 * DAY_IN_SECONDS ) {
+	public function __construct( SuiteCore $core, string $capability = '', string $endpoint = '', int $delay = 5 * DAY_IN_SECONDS ) {
 		$this->core       = $core;
 		$this->capability = $capability;
 		$this->endpoint   = $endpoint ?: $core->config()->get_survey_endpoint();
@@ -103,7 +103,7 @@ class SurveyPrompter {
 	 * @return void
 	 */
 	public function configure( $capability, $endpoint, $delay ) {
-		$this->capability = is_string( $capability ) && '' !== $capability ? $capability : 'gform_full_access';
+		$this->capability = is_string( $capability ) ? $capability : '';
 		$this->endpoint   = is_string( $endpoint ) && '' !== $endpoint ? $endpoint : $this->core->config()->get_survey_endpoint();
 		$this->delay      = is_int( $delay ) && $delay >= 0 ? $delay : 5 * DAY_IN_SECONDS;
 		if ( $this->did_init ) {
@@ -112,12 +112,21 @@ class SurveyPrompter {
                 [
 					'title'       => 'GravityOps Survey',
 					'subtitle'    => 'Help us improve the GravityOps suite.',
-					'capability'  => $this->capability,
+					'capability'  => $this->capability(),
 					'hide_header' => false,
 					'render'      => [ $this, 'render_page' ],
 				]
                 );
 		}
+	}
+
+	/**
+	 * Capability required to use the survey, resolved at check time.
+	 *
+	 * @return string
+	 */
+	private function capability() {
+		return DefaultCapability::resolve( $this->capability );
 	}
 
 	/**
@@ -142,7 +151,7 @@ class SurveyPrompter {
 			[
 				'title'       => 'GravityOps Survey',
 				'subtitle'    => 'Help us improve the GravityOps suite.',
-				'capability'  => $this->capability,
+				'capability'  => $this->capability(),
 				'hide_header' => false,
 				'render'      => [ $this, 'render_page' ],
 			]
@@ -155,7 +164,7 @@ class SurveyPrompter {
 	 * @return void
 	 */
 	public function maybe_render_notice() {
-		if ( ! current_user_can( $this->capability ) || empty( $this->core->survey_products() ) ) {
+		if ( ! current_user_can( $this->capability() ) || empty( $this->core->survey_products() ) ) {
 			return;
 		}
 
@@ -249,7 +258,7 @@ class SurveyPrompter {
 	 * @return void
 	 */
 	public function ajax_handle_action() {
-		if ( ! current_user_can( $this->capability ) ) {
+		if ( ! current_user_can( $this->capability() ) ) {
 			wp_send_json_error( [ 'message' => 'You do not have permission to update this survey.' ], 403 );
 		}
 

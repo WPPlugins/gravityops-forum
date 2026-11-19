@@ -1,5 +1,6 @@
 <?php
 
+use GOFRM\GravityOps\Core\SuiteCore\Abilities\AbilityRegistrar;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 use GOFRM\GravityOps\Core\Traits\SingletonTrait;
 if ( !defined( 'ABSPATH' ) ) {
@@ -18,6 +19,13 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @var Gravity_Ops_Forum_Repository
      */
     protected $repository;
+
+    /**
+     * The Import tab.
+     *
+     * @var Gravity_Ops_Forum_Import_Tools|null
+     */
+    protected $import_tools;
 
     /**
      * The instance of the permissions class.
@@ -157,6 +165,60 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     private $processing_results = [];
 
     /**
+     * The custom-table schema version maybe_upgrade_schema() brings a site up to.
+     *
+     * 1: access set slug, is_builtin and all_forums, plus the forum topic_access_id column.
+     * 2: form assignment feed_id.
+     *
+     * @var int
+     */
+    const SCHEMA_VERSION = 2;
+
+    /**
+     * The built-in access sets: name, slug and permissions.
+     *
+     * @var array[]
+     */
+    const DEFAULT_ACCESS_SETS = [[
+        'name' => 'Standard User',
+        'slug' => 'standard-user',
+        'caps' => [
+            'view'     => true,
+            'post'     => true,
+            'reply'    => true,
+            'edit_own' => true,
+            'moderate' => false,
+        ],
+    ], [
+        'name' => 'Moderator',
+        'slug' => 'moderator',
+        'caps' => [
+            'view'     => true,
+            'post'     => true,
+            'reply'    => true,
+            'edit_own' => true,
+            'moderate' => true,
+        ],
+    ], [
+        'name' => 'Read Only',
+        'slug' => 'read-only',
+        'caps' => [
+            'view'     => true,
+            'post'     => false,
+            'reply'    => false,
+            'edit_own' => false,
+            'moderate' => false,
+        ],
+    ]];
+
+    /**
+     * Whether a feed/assignment sync is running, so writes it causes do not start another sync.
+     *
+     * @var bool
+     */
+    private $syncing = false;
+
+    /**
      * Icon shown next to the plugin's Gravity Forms settings tab.
      *
      * @return string
@@ -186,6 +248,18 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function get_repository() {
         return $this->repository;
+    }
+
+    /**
+     * Get the Import tab, creating it on first use.
+     *
+     * @return Gravity_Ops_Forum_Import_Tools
+     */
+    public function get_import_tools() {
+        if ( !$this->import_tools ) {
+            $this->import_tools = new Gravity_Ops_Forum_Import_Tools($this->_slug);
+        }
+        return $this->import_tools;
     }
 
     /**
@@ -539,37 +613,83 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $this->get_seo();
         new Gravity_Ops_Forum_Nav_Menu();
         $this->permissions = new Gravity_Ops_Forum_Permissions();
+        // Bring existing tables up to date. This runs here, not on a later init hook: init() itself
+        // runs on init, and WordPress never runs a lower priority of the hook that is running.
+        $this->maybe_upgrade_schema();
         $this->init_hooks();
-        add_action( 'init', [$this, 'ensure_topic_access_column'], 1 );
         add_filter( 'gform_validation', [$this, 'validate_login_registration'] );
         add_filter( 'wp_new_user_notification_email', [$this, 'suppress_new_user_notification_email'] );
         add_filter( 'wp_send_new_user_notification_to_user', [$this, 'suppress_new_user_notification_boolean'] );
         add_action( 'wp_enqueue_scripts', [$this, 'enqueue_assets'] );
+        // Import and access abilities, for the REST API and assistants. Loaded only when abilities are requested.
+        if ( class_exists( AbilityRegistrar::class ) ) {
+            AbilityRegistrar::register( 'gofrm', static function () {
+                require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-abilities.php';
+                require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-access-abilities.php';
+                return [new Gravity_Ops_Forum_Import_Abilities(), new Gravity_Ops_Forum_Access_Abilities()];
+            } );
+        }
     }
 
     /**
-     * Prevent manual feed creation. Feeds should only be created via assignments.
+     * Initialize AJAX handlers. Gravity Forms routes admin-ajax.php requests here, not to init_admin().
+     */
+    public function init_ajax() {
+        parent::init_ajax();
+        $this->get_import_tools()->register_ajax();
+    }
+
+    /**
+     * Premium creates Forum feeds from the form's Feeds screen and keeps them in sync with Form
+     * Assignments. Free has no feed settings, so it only opens an existing feed.
      *
      * @return bool
      */
     public function can_create_feed() {
-        if ( rgget( 'fid' ) ) {
-            return true;
-        }
-        return false;
+        $can_create = (bool) rgget( 'fid' );
+        return $can_create;
     }
 
     /**
-     * Ensure the feed list is always displayed even when manual creation is disabled.
+     * Show the normal feed list on premium; explain on free that topics come from Form Assignments.
      *
      * @return string|false
      */
     public function feed_list_message() {
-        if ( count( $this->get_feeds( $this->get_current_form()['id'] ) ) === 0 ) {
-            /* @noinspection HtmlUnknownTarget */
-            return sprintf( 'Feeds are managed via <a href="%s">Form Assignments</a>. Manual creation is disabled.', esc_url( admin_url( 'admin.php?page=' . $this->_slug . '&tab=forms' ) ) );
-        }
-        return false;
+        /* @noinspection HtmlUnknownTarget */
+        $message = sprintf( 'Feeds are a Premium feature. Topics and replies are created from <a href="%s" target="_blank" rel="noopener noreferrer">Form Assignments</a>.', esc_url( admin_url( 'admin.php?page=' . $this->_slug . '&tab=forms' ) ) );
+        return $message;
+    }
+
+    /**
+     * Feed list row actions. On premium, the delete confirmation says the Form Assignment goes too.
+     *
+     * @return array
+     */
+    public function get_action_links() {
+        $links = parent::get_action_links();
+        return $links;
+    }
+
+    /**
+     * Reconcile this form's feeds and assignments before the feed list renders.
+     *
+     * @param array|null $form The form.
+     * @return void
+     */
+    public function feed_list_page( $form = null ) {
+        parent::feed_list_page( $form );
+    }
+
+    /**
+     * Reconcile this form's feeds and assignments before a feed's settings render.
+     *
+     * @param array $form    The form.
+     * @param int   $feed_id The feed ID.
+     * @return void
+     */
+    public function feed_edit_page( $form, $feed_id ) {
+        parent::feed_edit_page( $form, $feed_id );
     }
 
     /**
@@ -612,7 +732,6 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @return int The saved feed ID.
      */
     public function save_feed_settings( $feed_id, $form_id, $settings ) {
-        $settings = $this->normalize_feed_settings_context__premium_only( $settings );
         $feed_id = parent::save_feed_settings( $feed_id, $form_id, $settings );
         return $feed_id;
     }
@@ -937,17 +1056,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         if ( true === $validation_result ) {
             return $is_valid;
         }
-        $message = match ($validation_result) {
-            'field_duplicate' => 'Field mapping must be unique.',
-            'field_additional_overlap' => 'Field cannot be mapped to both a primary field and an additional field.',
-            'mapping_inconsistent' => 'Field mapping is inconsistent with other assignments for this form and type.',
-            'required_title' => 'Title field is required.',
-            'required_content' => 'Content field is required.',
-            'required_username' => 'Username/Email field is required.',
-            'required_password' => 'Password field is required.',
-            'required_email' => 'Email field is required.',
-            default => 'Invalid field mapping.',
-        };
+        $message = $this->get_mapping_error_message( $validation_result );
         $field_names = $this->get_feed_settings_error_field_names( $validation_result, $form_type, $meta );
         if ( empty( $field_names ) ) {
             $field_names = ['feedName'];
@@ -1065,6 +1174,11 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     'type'     => 'render',
                     'callback' => [$this, 'render_access_tab'],
                 ],
+                'tools'         => [
+                    'label'    => 'Import',
+                    'type'     => 'render',
+                    'callback' => [$this, 'render_import_tab'],
+                ],
                 'help'          => [
                     'label' => 'Help',
                     'type'  => 'help',
@@ -1150,6 +1264,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     GRAVITYOPS_FORUM_VERSION,
                     true
                 );
+                if ( 'tools' === rgget( 'tab' ) ) {
+                    $this->get_import_tools()->enqueue();
+                }
             }
             if ( rgget( 'page' ) === 'gf_edit_forms' && rgget( 'subview' ) === $this->_slug ) {
                 $feed_js_url = plugins_url( 'assets/js/admin-feed-settings.js', GRAVITYOPS_FORUM_PATH . 'gravityops-forum.php' );
@@ -1387,12 +1504,15 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function render_forms_tab() {
         $this->display_persistent_notices();
+        // Link feeds and assignments, and pick up feed changes made outside the Forum (REST, GFAPI).
+        $sync_report = null;
         $this->render_admin_view( 'forms', [
             'addon'       => $this,
             'repository'  => $this->repository,
             'assignments' => $this->get_form_assignments(),
             'boards'      => $this->repository->get_boards(),
             'forums'      => $this->repository->get_forums(),
+            'sync_report' => $sync_report,
         ] );
     }
 
@@ -1413,10 +1533,10 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     }
 
     /**
-     * Save a form assignment.
+     * Save a form assignment. An update keeps the row's feed link.
      *
      * @param array $data The assignment data.
-     * @return int|bool
+     * @return int The assignment ID, 0 when it could not be saved.
      */
     public function save_form_assignment( $data ) {
         global $wpdb;
@@ -1433,7 +1553,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             $wpdb->update( $table, $values, [
                 'id' => $id,
             ] );
-            return $id;
+            return (int) $id;
         } else {
             $wpdb->insert( $table, $values );
             return $wpdb->insert_id;
@@ -1441,7 +1561,42 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     }
 
     /**
-     * Delete a form assignment.
+     * Get one form assignment with its decoded meta.
+     *
+     * @param int $id The assignment ID.
+     * @return array|null
+     */
+    public function get_form_assignment_row( $id ) {
+        global $wpdb;
+        $table = $this->get_form_assignment_table_name();
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+        $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        if ( !is_array( $row ) ) {
+            return null;
+        }
+        $row['meta'] = ( json_decode( (string) $row['meta_json'], true ) ?: [] );
+        return $row;
+    }
+
+    /**
+     * Store the feed an assignment is linked to.
+     *
+     * @param int $assignment_id The assignment ID.
+     * @param int $feed_id       The feed ID, 0 to unlink.
+     * @return void
+     */
+    private function set_form_assignment_feed_id( $assignment_id, $feed_id ) {
+        global $wpdb;
+        $wpdb->update( $this->get_form_assignment_table_name(), [
+            'feed_id' => (int) $feed_id,
+        ], [
+            'id' => (int) $assignment_id,
+        ] );
+    }
+
+    /**
+     * Delete a form assignment. On premium its linked feed is deleted too.
      *
      * @param int $id The assignment ID.
      * @return bool
@@ -1449,8 +1604,28 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     public function delete_form_assignment( $id ) {
         global $wpdb;
         $table = $this->get_form_assignment_table_name();
-        return (bool) $wpdb->delete( $table, [
+        $assignment = $this->get_form_assignment_row( $id );
+        $deleted = (bool) $wpdb->delete( $table, [
             'id' => $id,
+        ] );
+        return $deleted;
+    }
+
+    /**
+     * Delete a deleted form's assignments. Runs on both tiers; premium also deletes the form's feeds
+     * through Gravity Forms, which removes the same rows, so the two orders are both safe.
+     *
+     * @param int $form_id The deleted form ID.
+     * @return void
+     */
+    public function delete_form_assignments_for_form( $form_id ) {
+        $form_id = ( is_scalar( $form_id ) ? absint( $form_id ) : 0 );
+        if ( !$form_id ) {
+            return;
+        }
+        global $wpdb;
+        $wpdb->delete( $this->get_form_assignment_table_name(), [
+            'form_id' => $form_id,
         ] );
     }
 
@@ -1563,6 +1738,41 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         }
         $field = GFAPI::get_field( $form, $field_id );
         return ( $field ? $field->label : (string) $field_id );
+    }
+
+    /**
+     * Whether a board or forum exists, whatever its status.
+     *
+     * @param string $entity_type board or forum.
+     * @param int    $entity_id   The ID.
+     * @return bool
+     */
+    private function entity_exists( $entity_type, $entity_id ) {
+        global $wpdb;
+        $table = ( 'board' === $entity_type ? $this->get_board_table_name() : $this->get_forum_table_name() );
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+        return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE id = %d", $entity_id ) );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    }
+
+    /**
+     * The message for a validate_form_mapping() error code.
+     *
+     * @param string $code The error code.
+     * @return string
+     */
+    private function get_mapping_error_message( $code ) {
+        return match ($code) {
+            'field_duplicate' => 'Field mapping must be unique.',
+            'field_additional_overlap' => 'Field cannot be mapped to both a primary field and an additional field.',
+            'mapping_inconsistent' => 'Field mapping is inconsistent with other assignments for this form and type.',
+            'required_title' => 'Title field is required.',
+            'required_content' => 'Content field is required.',
+            'required_username' => 'Username/Email field is required.',
+            'required_password' => 'Password field is required.',
+            'required_email' => 'Email field is required.',
+            default => 'Invalid field mapping.',
+        };
     }
 
     /**
@@ -1712,7 +1922,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 exit;
             }
         }
-        $this->save_form_assignment( [
+        $assignment_id = $this->save_form_assignment( [
             'id'          => $id,
             'entity_type' => $entity_type,
             'entity_id'   => $entity_id,
@@ -1766,10 +1976,39 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     public function render_access_tab() {
         $this->display_persistent_notices();
         $access_sets = $this->repository->get_access_sets();
+        $usage = [];
+        foreach ( $access_sets as $set ) {
+            $usage[$set['id']] = $this->repository->get_access_set_usage( $set['id'] );
+        }
+        $role_names = wp_roles()->get_names();
+        $role_names['anonymous'] = 'Anonymous (Visitor)';
+        // The in-use error passes forum IDs only; names are looked up here, never echoed from the URL.
+        $error_forums = [];
+        $forum_ids = array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_GET['forums'] ?? '' ) ) ) ) );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        foreach ( array_slice( $forum_ids, 0, 20 ) as $forum_id ) {
+            $forum = $this->repository->get_forum_by_id( $forum_id );
+            if ( $forum ) {
+                $error_forums[] = $forum;
+            }
+        }
         $this->render_admin_view( 'access', [
-            'access_sets' => $access_sets,
-            'repository'  => $this->repository,
+            'access_sets'  => $access_sets,
+            'repository'   => $this->repository,
+            'usage'        => $usage,
+            'role_map'     => $this->repository->get_role_access_map(),
+            'role_names'   => $role_names,
+            'can_premium'  => $this->can_use_access_premium(),
+            'addon_slug'   => $this->_slug,
+            'error_forums' => $error_forums,
         ] );
+    }
+
+    /**
+     * Render the Import tab in the GravityOps shell.
+     */
+    public function render_import_tab() {
+        $this->get_import_tools()->render();
     }
 
     /**
@@ -1797,11 +2036,14 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             ] );
             return;
         }
+        // Premium presets the status of a new forum whose access set has audience keys.
+        $private_status = '';
         $this->render_admin_view( 'forums', [
-            'board'       => (object) $board,
-            'forums'      => $forums,
-            'access_sets' => $this->repository->get_access_sets(),
-            'addon_slug'  => $this->_slug,
+            'board'          => (object) $board,
+            'forums'         => $forums,
+            'access_sets'    => $this->repository->get_access_sets(),
+            'addon_slug'     => $this->_slug,
+            'private_status' => $private_status,
         ] );
     }
 
@@ -1842,9 +2084,14 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         add_action( 'admin_post_' . self::PREFIX . 'delete_forum', [$this, 'handle_delete_forum'] );
         add_action( 'admin_post_' . self::PREFIX . 'create_default_access', [$this, 'handle_create_default_access'] );
         add_action( 'admin_post_' . self::PREFIX . 'map_role', [$this, 'handle_map_role'] );
+        add_action( 'admin_post_' . self::PREFIX . 'unmap_role', [$this, 'handle_unmap_role'] );
+        add_action( 'admin_post_' . self::PREFIX . 'save_access_set', [$this, 'handle_save_access_set'] );
+        add_action( 'admin_post_' . self::PREFIX . 'delete_access_set', [$this, 'handle_delete_access_set'] );
         add_action( 'admin_post_' . self::PREFIX . 'save_configuration', [$this, 'handle_save_configuration'] );
         add_action( 'admin_post_' . self::PREFIX . 'save_form_assignment', [$this, 'handle_save_form_assignment'] );
         add_action( 'admin_post_' . self::PREFIX . 'delete_form_assignment', [$this, 'handle_delete_form_assignment'] );
+        // Assignments of a deleted form go with it, on both tiers.
+        add_action( 'gform_after_delete_form', [$this, 'delete_form_assignments_for_form'] );
         add_action( 'wp_ajax_' . self::PREFIX . 'dismiss_notice', [$this, 'ajax_dismiss_notice'] );
         add_action( 'wp_ajax_' . self::PREFIX . 'get_form_fields', [$this, 'ajax_get_form_fields'] );
         add_action( 'wp_ajax_' . self::PREFIX . 'moderate_topic', [$this, 'ajax_moderate_topic'] );
@@ -2063,16 +2310,137 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function handle_map_role() {
         check_admin_referer( "{$this->prefix}map_role" );
-        if ( !current_user_can( $this->_capabilities[0] ) && !current_user_can( 'manage_options' ) ) {
+        if ( !$this->current_user_can_manage_access() ) {
             wp_die( 'Unauthorized' );
         }
         $wp_role = sanitize_text_field( wp_unslash( $_POST['wp_role'] ?? '' ) );
         $access_id = absint( $_POST['access_id'] ?? '' );
-        $this->repository->map_role_to_access( $wp_role, $access_id );
-        wp_safe_redirect( add_query_arg( [
+        $result = $this->repository->map_role_to_access( $wp_role, $access_id );
+        $this->redirect_to_access_tab( ( is_wp_error( $result ) ? $this->get_access_error_args( $result ) : [
+            'message' => 'role_mapped',
+        ] ) );
+    }
+
+    /**
+     * Handle removing a role's access set mapping.
+     */
+    public function handle_unmap_role() {
+        check_admin_referer( "{$this->prefix}unmap_role" );
+        if ( !$this->current_user_can_manage_access() ) {
+            wp_die( 'Unauthorized' );
+        }
+        $wp_role = sanitize_text_field( wp_unslash( $_POST['wp_role'] ?? '' ) );
+        $this->repository->unmap_role( $wp_role );
+        $this->redirect_to_access_tab( [
+            'message' => 'role_unmapped',
+        ] );
+    }
+
+    /**
+     * Handle creating or editing an access set.
+     */
+    public function handle_save_access_set() {
+        check_admin_referer( "{$this->prefix}save_access_set" );
+        if ( !$this->current_user_can_manage_access() ) {
+            wp_die( 'Unauthorized' );
+        }
+        $posted = array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['perm'] ?? [] ) );
+        $data = [
+            'id'          => absint( $_POST['id'] ?? 0 ),
+            'name'        => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
+            'slug'        => sanitize_title( wp_unslash( $_POST['slug'] ?? '' ) ),
+            'permissions' => [],
+        ];
+        foreach ( Gravity_Ops_Forum_Permissions::BUILTIN_CAPS as $cap ) {
+            $data['permissions'][$cap] = !empty( $posted[$cap] );
+        }
+        $result = $this->repository->save_access_set( $data, [
+            'allow_premium' => $this->can_use_access_premium(),
+        ] );
+        $this->redirect_to_access_tab( ( is_wp_error( $result ) ? $this->get_access_error_args( $result ) : [
+            'message' => 'access_set_saved',
+        ] ) );
+    }
+
+    /**
+     * Handle deleting an access set.
+     */
+    public function handle_delete_access_set() {
+        check_admin_referer( "{$this->prefix}delete_access_set" );
+        if ( !$this->current_user_can_manage_access() ) {
+            wp_die( 'Unauthorized' );
+        }
+        $result = $this->repository->delete_access_set( absint( $_POST['id'] ?? 0 ) );
+        $this->redirect_to_access_tab( ( is_wp_error( $result ) ? $this->get_access_error_args( $result ) : [
+            'message' => 'access_set_deleted',
+        ] ) );
+    }
+
+    /**
+     * Whether the current user may manage access sets and role mappings (the Access tab check).
+     *
+     * @return bool
+     */
+    public function current_user_can_manage_access() {
+        return current_user_can( $this->_capabilities[0] ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Whether audience keys and "Applies to all forums" may be edited on this site.
+     *
+     * @return bool
+     */
+    public function can_use_access_premium() {
+        $allowed = false;
+        return $allowed;
+    }
+
+    /**
+     * The status for new private audience forums: private (listed to members), or hidden.
+     *
+     * @param array $context The ability input, or an empty array for the admin UI.
+     * @return string private or hidden.
+     */
+    public function get_private_forum_status( $context = [] ) {
+        /**
+         * Filters the status of new private audience forums.
+         *
+         * @param string $status  private (listed to members who can view it) or hidden (reached by link only).
+         * @param array  $context The ability input, or an empty array for the admin UI preset.
+         */
+        $status = apply_filters( 'gofrm_private_forum_status', 'private', $context );
+        return ( in_array( $status, ['private', 'hidden'], true ) ? $status : 'private' );
+    }
+
+    /**
+     * Query arguments for an Access tab error notice.
+     *
+     * @param WP_Error $error The error.
+     * @return array
+     */
+    private function get_access_error_args( $error ) {
+        $args = [
+            'message' => 'access_error',
+            'error'   => $error->get_error_code(),
+        ];
+        $data = $error->get_error_data();
+        if ( is_array( $data ) && !empty( $data['forums'] ) ) {
+            $args['forums'] = implode( ',', array_unique( array_map( 'absint', wp_list_pluck( $data['forums'], 'id' ) ) ) );
+        }
+        return $args;
+    }
+
+    /**
+     * Redirect back to the Access tab.
+     *
+     * @param array $args Extra query arguments.
+     * @return void
+     */
+    private function redirect_to_access_tab( $args = [] ) {
+        wp_safe_redirect( add_query_arg( array_merge( [
             'page' => $this->_slug,
             'tab'  => 'access',
-        ], admin_url( 'admin.php' ) ) );
+        ], $args ), admin_url( 'admin.php' ) ) );
         exit;
     }
 
@@ -2168,7 +2536,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @param int    $id    The current item ID (if editing).
      * @return string The unique slug.
      */
-    protected function get_unique_slug( $slug, $table, $id = 0 ) {
+    public function get_unique_slug( $slug, $table, $id = 0 ) {
         global $wpdb;
         if ( empty( $slug ) ) {
             $slug = 'unnamed';
@@ -3182,19 +3550,43 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 ],
                 $this->get_access_table_name()          => [
                     'name'        => $this->get_access_table_name(),
-                    'columns'     => [[
-                        'name'              => 'id',
-                        'type'              => 'bigint(20) unsigned',
-                        'is_auto_increment' => true,
-                    ], [
-                        'name'        => 'name',
-                        'type'        => 'varchar(255)',
-                        'is_nullable' => false,
-                    ], [
-                        'name' => 'caps_json',
-                        'type' => 'text',
-                    ]],
+                    'columns'     => [
+                        [
+                            'name'              => 'id',
+                            'type'              => 'bigint(20) unsigned',
+                            'is_auto_increment' => true,
+                        ],
+                        [
+                            'name'        => 'name',
+                            'type'        => 'varchar(255)',
+                            'is_nullable' => false,
+                        ],
+                        [
+                            'name' => 'caps_json',
+                            'type' => 'text',
+                        ],
+                        [
+                            'name' => 'slug',
+                            'type' => 'varchar(100)',
+                        ],
+                        [
+                            'name'        => 'is_builtin',
+                            'type'        => 'tinyint(1)',
+                            'is_nullable' => false,
+                            'default'     => 0,
+                        ],
+                        [
+                            'name'        => 'all_forums',
+                            'type'        => 'tinyint(1)',
+                            'is_nullable' => false,
+                            'default'     => 0,
+                        ]
+                    ],
                     'primary_key' => 'id',
+                    'keys'        => [[
+                        'name' => 'slug',
+                        'type' => 'unique',
+                    ]],
                 ],
                 $this->get_access_map_table_name()      => [
                     'name'        => $this->get_access_map_table_name(),
@@ -3249,17 +3641,30 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                         [
                             'name' => 'meta_json',
                             'type' => 'text',
+                        ],
+                        [
+                            'name'        => 'feed_id',
+                            'type'        => 'bigint(20) unsigned',
+                            'is_nullable' => false,
+                            'default'     => 0,
                         ]
                     ],
                     'primary_key' => 'id',
-                    'keys'        => [[
-                        'name' => 'entity_type',
-                    ], [
-                        'name' => 'entity_id',
-                    ], [
-                        'name' => 'entity_assignment_form',
-                        'type' => 'unique_entity_assignment_form',
-                    ]],
+                    'keys'        => [
+                        [
+                            'name' => 'entity_type',
+                        ],
+                        [
+                            'name' => 'entity_id',
+                        ],
+                        [
+                            'name' => 'feed_id',
+                        ],
+                        [
+                            'name' => 'entity_assignment_form',
+                            'type' => 'unique_entity_assignment_form',
+                        ]
+                    ],
                 ],
                 $this->get_subscription_table_name()    => [
                     'name'        => $this->get_subscription_table_name(),
@@ -3536,35 +3941,17 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         if ( (int) $existing > 0 ) {
             return;
         }
-        $default_sets = [[
-            'name'      => 'Standard User',
-            'caps_json' => wp_json_encode( [
-                'view'     => true,
-                'post'     => true,
-                'reply'    => true,
-                'edit_own' => true,
-                'moderate' => false,
-            ] ),
-        ], [
-            'name'      => 'Moderator',
-            'caps_json' => wp_json_encode( [
-                'view'     => true,
-                'post'     => true,
-                'reply'    => true,
-                'edit_own' => true,
-                'moderate' => true,
-            ] ),
-        ], [
-            'name'      => 'Read Only',
-            'caps_json' => wp_json_encode( [
-                'view'     => true,
-                'post'     => false,
-                'reply'    => false,
-                'edit_own' => false,
-                'moderate' => false,
-            ] ),
-        ]];
-        foreach ( $default_sets as $set ) {
+        // Tables older than schema 1 have no slug or is_builtin yet; the upgrade backfills them.
+        $has_slug = $this->column_exists( $table, 'slug' );
+        foreach ( self::DEFAULT_ACCESS_SETS as $default ) {
+            $set = [
+                'name'      => $default['name'],
+                'caps_json' => wp_json_encode( $default['caps'] ),
+            ];
+            if ( $has_slug ) {
+                $set['slug'] = $default['slug'];
+                $set['is_builtin'] = 1;
+            }
             $wpdb->insert( $table, $set );
         }
     }
@@ -3629,24 +4016,241 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
 
     /**
      * Add the topic access column for existing installations without a version bump.
+     *
+     * Runs as part of schema step 1 in maybe_upgrade_schema().
+     *
+     * @return bool Whether the column exists.
      */
     public function ensure_topic_access_column() {
         global $wpdb;
         if ( '1' === get_option( self::PREFIX . 'topic_access_schema' ) ) {
-            return;
+            return true;
         }
         $table = $this->get_forum_table_name();
         $table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
         if ( $table_exists !== $table ) {
-            return;
+            return false;
         }
         $column = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} WHERE Field = %s", 'topic_access_id' ) );
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         if ( !$column && false === $wpdb->query( "ALTER TABLE {$table} ADD topic_access_id bigint(20) unsigned NOT NULL DEFAULT 0" ) ) {
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.SchemaChange
-            return;
+            return false;
         }
         update_option( self::PREFIX . 'topic_access_schema', '1', false );
+        return true;
+    }
+
+    /**
+     * Bring existing custom tables up to SCHEMA_VERSION, one step at a time.
+     *
+     * The schema version is independent of the plugin version, so this runs on the first request
+     * after a deploy, not only when the version changes. Each step records its version only after
+     * it succeeded, so a failed step is retried on the next request.
+     *
+     * @return void
+     */
+    public function maybe_upgrade_schema() {
+        global $wpdb;
+        $current = (int) get_option( self::PREFIX . 'schema_version', 0 );
+        if ( $current >= self::SCHEMA_VERSION ) {
+            return;
+        }
+        // A fresh install creates current tables in upgrade(); nothing to bring up to date yet.
+        $table = $this->get_access_table_name();
+        if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
+            return;
+        }
+        if ( !$this->acquire_lock( 'schema_lock' ) ) {
+            return;
+        }
+        try {
+            if ( $current < 1 ) {
+                if ( !$this->ensure_topic_access_column() || !$this->upgrade_schema_access_sets() ) {
+                    return;
+                }
+                update_option( self::PREFIX . 'schema_version', 1 );
+            }
+            if ( $current < 2 ) {
+                if ( !$this->upgrade_schema_feed_links() ) {
+                    return;
+                }
+                update_option( self::PREFIX . 'schema_version', 2 );
+            }
+        } finally {
+            delete_option( self::PREFIX . 'schema_lock' );
+        }
+    }
+
+    /**
+     * Schema step 1: access set slug, is_builtin and all_forums, with backfill.
+     *
+     * @return bool Whether the step completed.
+     */
+    private function upgrade_schema_access_sets() {
+        global $wpdb;
+        $table = $this->get_access_table_name();
+        $columns = [
+            'slug'       => 'varchar(100) NULL',
+            'is_builtin' => 'tinyint(1) NOT NULL DEFAULT 0',
+            'all_forums' => 'tinyint(1) NOT NULL DEFAULT 0',
+        ];
+        foreach ( $columns as $column => $definition ) {
+            if ( !$this->add_column_if_missing( $table, $column, $definition ) ) {
+                return false;
+            }
+        }
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+        $rows = $wpdb->get_results( "SELECT id, name, caps_json FROM {$table} WHERE slug IS NULL OR slug = '' ORDER BY id ASC", ARRAY_A );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $defaults = array_column( self::DEFAULT_ACCESS_SETS, 'caps', 'name' );
+        foreach ( (array) $rows as $row ) {
+            $caps = json_decode( (string) $row['caps_json'], true );
+            $caps = ( is_array( $caps ) ? $caps : [] );
+            $is_builtin = isset( $defaults[$row['name']] );
+            foreach ( $defaults[$row['name']] ?? [] as $cap => $enabled ) {
+                $is_builtin = $is_builtin && !empty( $caps[$cap] ) === $enabled;
+            }
+            $values = [
+                'slug'       => $this->repository->get_unique_access_set_slug( (string) $row['name'], (int) $row['id'] ),
+                'is_builtin' => ( $is_builtin ? 1 : 0 ),
+            ];
+            if ( false === $wpdb->update( $table, $values, [
+                'id' => (int) $row['id'],
+            ] ) ) {
+                return false;
+            }
+        }
+        return $this->add_index_if_missing( $table, 'slug', 'UNIQUE KEY `slug` (`slug`)' );
+    }
+
+    /**
+     * Schema step 2: form assignment feed_id, linked to the one feed that matches each assignment.
+     *
+     * Runs on both tiers and only fills feed_id. A target with two or more feeds stays unlinked for
+     * premium's reconciliation to report.
+     *
+     * @return bool Whether the step completed.
+     */
+    private function upgrade_schema_feed_links() {
+        global $wpdb;
+        $table = $this->get_form_assignment_table_name();
+        if ( !$this->add_column_if_missing( $table, 'feed_id', 'bigint(20) unsigned NOT NULL DEFAULT 0' ) || !$this->add_index_if_missing( $table, 'feed_id', 'KEY `feed_id` (`feed_id`)' ) ) {
+            return false;
+        }
+        $feeds_by_target = [];
+        foreach ( $this->get_feeds() as $feed ) {
+            $form_type = (string) ($feed['meta']['actionType'] ?? '');
+            if ( '' === $form_type ) {
+                continue;
+            }
+            $context = $this->get_expected_feed_context( $form_type, $feed['meta'] ?? [] );
+            $key = implode( '|', [
+                (int) $feed['form_id'],
+                $form_type,
+                $context['entity_type'],
+                $context['entity_id']
+            ] );
+            $feeds_by_target[$key][] = (int) $feed['id'];
+        }
+        foreach ( $feeds_by_target as $key => $feed_ids ) {
+            if ( 1 !== count( $feed_ids ) ) {
+                continue;
+            }
+            list( $form_id, $form_type, $entity_type, $entity_id ) = explode( '|', $key );
+            $where = [
+                'form_id'     => (int) $form_id,
+                'form_type'   => $form_type,
+                'entity_type' => $entity_type,
+                'entity_id'   => (int) $entity_id,
+                'feed_id'     => 0,
+            ];
+            if ( false === $wpdb->update( $table, [
+                'feed_id' => $feed_ids[0],
+            ], $where ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether a table has a column.
+     *
+     * @param string $table  The table name.
+     * @param string $column The column name.
+     * @return bool
+     */
+    private function column_exists( $table, $column ) {
+        global $wpdb;
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+        return (bool) $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} WHERE Field = %s", $column ) );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+    }
+
+    /**
+     * Add a column unless it exists.
+     *
+     * @param string $table      The table name.
+     * @param string $column     The column name.
+     * @param string $definition The column definition.
+     * @return bool Whether the column exists afterwards.
+     */
+    private function add_column_if_missing( $table, $column, $definition ) {
+        global $wpdb;
+        if ( $this->column_exists( $table, $column ) ) {
+            return true;
+        }
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Fixed table, column and definition from this class.
+        return false !== $wpdb->query( "ALTER TABLE {$table} ADD `{$column}` {$definition}" );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
+    }
+
+    /**
+     * Add an index unless one with that name exists.
+     *
+     * @param string $table      The table name.
+     * @param string $index      The index name.
+     * @param string $definition The index definition, such as KEY `name` (`column`).
+     * @return bool Whether the index exists afterwards.
+     */
+    private function add_index_if_missing( $table, $index, $definition ) {
+        global $wpdb;
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Fixed table, index and definition from this class.
+        if ( $wpdb->get_var( $wpdb->prepare( "SHOW INDEX FROM {$table} WHERE Key_name = %s", $index ) ) ) {
+            return true;
+        }
+        return false !== $wpdb->query( "ALTER TABLE {$table} ADD {$definition}" );
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
+    }
+
+    /**
+     * Take a short lock held in an option, so two requests do not run the same upgrade at once.
+     * A lock older than a minute is treated as abandoned.
+     *
+     * @param string $name The option name without the plugin prefix.
+     * @return bool Whether the lock was taken. The caller deletes the option when done.
+     */
+    private function acquire_lock( $name ) {
+        $option = self::PREFIX . $name;
+        if ( add_option(
+            $option,
+            time(),
+            '',
+            false
+        ) ) {
+            return true;
+        }
+        if ( (int) get_option( $option, 0 ) > time() - MINUTE_IN_SECONDS ) {
+            return false;
+        }
+        delete_option( $option );
+        return add_option(
+            $option,
+            time(),
+            '',
+            false
+        );
     }
 
     /**
@@ -3656,8 +4260,16 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      */
     public function upgrade( $previous_version ) {
         if ( version_compare( $previous_version, $this->_version, '<' ) ) {
+            global $wpdb;
+            $access_table = $this->get_access_table_name();
+            $is_fresh = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $access_table ) ) ) !== $access_table;
             $this->maybe_create_tables();
             $this->maybe_create_default_access_sets();
+            // Tables created just now already have the current schema. Existing tables are brought up
+            // to date, with backfill, by maybe_upgrade_schema().
+            if ( $is_fresh && $this->column_exists( $access_table, 'slug' ) && false === get_option( self::PREFIX . 'schema_version' ) ) {
+                update_option( self::PREFIX . 'schema_version', self::SCHEMA_VERSION );
+            }
         }
     }
 
@@ -3686,6 +4298,14 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     public function uninstall() {
         parent::uninstall();
         global $wpdb;
+        // Roles created by gofrm/create-private-forum mean nothing without the Forum. Users keep the
+        // role slug, which then grants nothing.
+        foreach ( (array) get_option( "{$this->prefix}created_roles", [] ) as $role ) {
+            if ( is_string( $role ) && '' !== $role ) {
+                remove_role( sanitize_key( $role ) );
+            }
+        }
+        delete_option( "{$this->prefix}created_roles" );
         // Drop custom tables.
         $tables = [
             $this->get_subscription_table_name(),
@@ -3706,6 +4326,14 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         delete_option( "{$this->prefix}rating_asked" );
         delete_option( "{$this->prefix}review_started_at" );
         delete_option( "{$this->prefix}topic_access_schema" );
+        delete_option( "{$this->prefix}schema_version" );
+        delete_option( "{$this->prefix}schema_lock" );
+        delete_option( "{$this->prefix}feed_sync_version" );
+        delete_option( "{$this->prefix}feed_sync_lock" );
+        delete_option( "{$this->prefix}feed_missing" );
+        delete_option( Gravity_Ops_Forum_Importer::JOB_OPTION );
+        delete_option( Gravity_Ops_Forum_Importer::FORUM_MAP_OPTION );
+        Gravity_Ops_Forum_Import_Source_Wxr::delete_dir();
         // Best-effort cleanup of forum entry meta keys.
         $meta_table = $wpdb->prefix . 'gf_entry_meta';
         $keys = [
@@ -3714,11 +4342,13 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             "{$this->prefix}reply_count",
             "{$this->prefix}last_post_at",
             "{$this->prefix}is_locked",
+            "{$this->prefix}locked_by_moderator",
             "{$this->prefix}is_sticky",
             "{$this->prefix}topic_id",
             "{$this->prefix}is_post",
             "{$this->prefix}is_reply",
-            "{$this->prefix}tag"
+            "{$this->prefix}tag",
+            Gravity_Ops_Forum_Importer::SOURCE_META
         ];
         $placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM {$meta_table} WHERE meta_key IN ({$placeholders})", $keys ) );

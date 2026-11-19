@@ -16,5 +16,6 @@ The GravityOps Forum dashboard is organized into several tabs to help you manage
 - **Forms:** This critical tab is where you map your Gravity Forms to handle topic and reply submissions. You can also map specific form fields to forum metadata like titles, tags, and additional fields (Paid only).
 - **Configuration:** Here you'll find global plugin settings, including permalink structures and basic display options.
 - **Access:** Manage who can interact with your forum. Map WordPress user roles to specific access levels like "View Only," "Post Topics," or "Moderator."
+- **Import:** Bring forums, topics, and replies across from bbPress, on this site or from a WordPress export file.
 - **Docs:** This documentation, right in your dashboard.
 - **Help:** A quick-access area for support links, documentation, and community resources.

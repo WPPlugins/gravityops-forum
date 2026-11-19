@@ -47,3 +47,17 @@ To verify your setup:
 1.  Log out of your site and try to visit the restricted forum. You should see a "Permission Denied" message.
 2.  Log in with a user whose role is mapped to "Standard User" and verify they can see the forum.
 3.  Log in with a user whose role is NOT mapped and verify they are blocked.
+
+## 6. Private Client or Course Board (Premium)
+
+To give each client, course, or group a forum only its members can see:
+
+1.  **Create a role for the group**, for example `client_acme`, with your membership or LMS plugin, or let the ability below create it.
+2.  On the **Access** tab, click **Add Access Set**. Name it "Acme members", tick **View**, **Start topics**, **Reply**, and **Edit own posts**, and enter the audience key `client_acme`.
+3.  Under **Map Roles to Access Sets**, map the `client_acme` role to "Acme members".
+4.  On the **Forums** tab, add the forum and choose "Acme members (private: client_acme)" as its access set. The status switches to **Private**, so the forum is listed only to members who can view it.
+5.  For staff who moderate every client, edit your moderator set and turn on **Applies to all forums**. For a client's own moderators, add a set with the same key plus **Moderate** and map their role to it.
+
+Members of other clients, and users mapped to sets without the key (including **Standard User**), cannot see the forum.
+
+The `gofrm/create-private-forum` ability does steps 1 to 4 in one call, and can add users to the new role. See the [Access and Permissions Reference](../03-settings-reference-gravityops-forum/03-access-and-permissions-reference.md).

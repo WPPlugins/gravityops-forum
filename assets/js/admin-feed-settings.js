@@ -1,4 +1,4 @@
-/* global jQuery, gofrmConfig */
+/* global gofrmConfig */
 jQuery(document).ready(function ($) {
 	const $actionType = $('#actionType');
 	const $additionalFields = $('#additional_fields');
@@ -65,11 +65,12 @@ jQuery(document).ready(function ($) {
 		const type = $actionType.val();
 		const config = gofrmConfig[type];
 		const isGlobalOnly = config ? config.is_global_only : false;
-		const $entityIdContainer = getSettingContainer($entityId);
 
 		if (!$entityType.length) {
 			return;
 		}
+
+		const $entityIdContainer = getSettingContainer($entityId);
 
 		if (isGlobalOnly) {
 			$entityType.val('global').prop('disabled', false);

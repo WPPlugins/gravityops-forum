@@ -1,4 +1,4 @@
-/* global jQuery, gofrmAdmin */
+/* global gofrmAdmin, gofrmConfig */
 jQuery(document).ready(function ($) {
 	const $addAssignmentForm = $('#gofrm-add-assignment-form');
 	const $assignmentForm = $addAssignmentForm.find('form');
@@ -443,7 +443,7 @@ jQuery(document).ready(function ($) {
 		const hasAdditional = config && config.mappings.additional_fields;
 		const activeFields = getActiveMappingFields(type);
 		const activeSelectors = activeFields.map(
-			(config) => `#${config.field.attr('id')}`
+			(active) => `#${active.field.attr('id')}`
 		);
 
 		$mappingSelects.each(function () {
@@ -461,8 +461,8 @@ jQuery(document).ready(function ($) {
 
 			const currentValue = String($select.val() || '');
 			const otherValues = activeFields
-				.filter((config) => config.field[0] !== $select[0])
-				.map((config) => String(config.field.val() || ''))
+				.filter((active) => active.field[0] !== $select[0])
+				.map((active) => String(active.field.val() || ''))
 				.filter(Boolean);
 
 			$select.find('option').each(function () {
@@ -478,7 +478,7 @@ jQuery(document).ready(function ($) {
 
 		const excludedFields = hasAdditional
 			? activeFields
-					.map((config) => String(config.field.val() || ''))
+					.map((active) => String(active.field.val() || ''))
 					.filter(Boolean)
 			: [];
 

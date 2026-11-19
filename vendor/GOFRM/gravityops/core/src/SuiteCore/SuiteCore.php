@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SuiteCore {
 
-	public const VERSION = '2.1.1';
+	public const VERSION = '2.2.1';
 
 	private const STATE_KEY = 'gravityops_suite_core_state';
 
@@ -222,11 +222,11 @@ class SuiteCore {
 	 * @param string $prefix               Plugin prefix used for option keys.
 	 * @param string $plugin_title         Human-readable plugin title.
 	 * @param mixed  $review_url_or_params Review URL or configuration parameters.
-	 * @param string $capability           Capability required to use the prompt.
+	 * @param string $capability           Capability required to use the prompt. Empty uses the suite default.
 	 *
 	 * @return ReviewPrompter The configured review prompter.
 	 */
-	public function review_prompter( string $prefix, string $plugin_title, $review_url_or_params, string $capability = 'gform_full_access' ) {
+	public function review_prompter( string $prefix, string $plugin_title, $review_url_or_params, string $capability = '' ) {
 		return new ReviewPrompter( $prefix, $plugin_title, $review_url_or_params, $capability );
 	}
 

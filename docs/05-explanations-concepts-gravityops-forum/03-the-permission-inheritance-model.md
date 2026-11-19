@@ -23,6 +23,20 @@ The permission system follows a two-tier hierarchical model:
 
 This structure allows you to have public and private sections within the same community while ensuring that staff and highly-privileged users can access all content without needing multiple role mappings.
 
+### The superset rule
+
+A user passes when **one** set mapped to one of their roles has the requested permission **and** every permission and key that is on in the forum's set. Sets are never combined: a user with two roles does not get the union of both sets.
+
+### Audience keys (Premium)
+
+Any key in an access set other than the five permissions is an **audience key**. Because the superset rule covers every key, a forum whose set has the key `client_acme` admits only sets that also hold `client_acme`. Keys stay enforced on the free version, so private forums stay private after a downgrade.
+
+### Sets that apply to all forums (Premium)
+
+A set with **Applies to all forums** is checked only on the five permissions, ignoring the forum's audience keys. It still needs the requested permission and the forum's built-in permissions, and it cannot be mapped to visitors. Without Premium the flag is ignored, so it fails closed.
+
+The final result of every check passes through the `gofrm_user_can` filter.
+
 A forum can also set a separate **Start Topics** floor. That floor is added only to the `post` check. View and reply still use the forum's access set. Because access is a superset check, the start-topics set must include a capability the member set lacks. **Moderator** includes `moderate`, so mapping members to **Standard User** and the start-topics floor to **Moderator** lets members reply without letting them open topics.
 
 ## Fail-Closed Security Model

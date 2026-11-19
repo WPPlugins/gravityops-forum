@@ -21,6 +21,7 @@ To ensure consistent behavior and avoid data issues, assignment rules vary by pl
 *   **Free and Pro plans: Unique Assignment per Context.** Each specific entity (Global, Board, or Forum) can only have one form assigned for each type.
 *   **Premium plan: Multiple Types and Contexts Allowed.** A single form can be assigned to multiple form types and multiple contexts, and a context can have multiple assignments of the same type.
 *   **Premium plan: Mapping flexibility.** The same form can be reused with different mappings in different contexts.
+*   **Premium plan: Assignments and feeds stay linked.** Each assignment has one Gravity Forms feed, and saving or deleting either side updates the other. You can also start from the form's Feeds screen. See [Using Feeds for Topic and Reply Creation](../04-how-to-guides-gravityops-forum/05-using-feeds-for-topic-and-reply-creation.md).
 
 ## 2. Adding a New Form Assignment
 

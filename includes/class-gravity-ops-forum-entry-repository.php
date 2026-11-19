@@ -11,6 +11,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository {
 
 	/**
+	 * The most audience keys one access set may hold.
+	 *
+	 * @var int
+	 */
+	const MAX_AUDIENCE_KEYS = 5;
+
+	/**
 	 * Get the forum hierarchy.
 	 *
 	 * @param int $board_id The board ID.
@@ -344,11 +351,14 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 	 * @param array $entry     The entry data.
 	 * @param array $form      The form data.
 	 * @param array $feed_meta Optional feed meta mapping.
+	 * @param array $args      Optional. 'skip_permissions' (bool) skips the forum ACL check; only for
+	 *                         trusted server-side callers that have checked capabilities themselves.
 	 * @return int|WP_Error
 	 */
-	public function create_topic_from_entry( $entry, $form, $feed_meta = [] ) {
-		$addon    = Gravity_Ops_Forum_Addon::get_instance();
-		$forum_id = 0;
+	public function create_topic_from_entry( $entry, $form, $feed_meta = [], $args = [] ) {
+		$addon            = Gravity_Ops_Forum_Addon::get_instance();
+		$forum_id         = 0;
+		$skip_permissions = is_array( $args ) && ! empty( $args['skip_permissions'] );
 
 		if ( ! empty( $feed_meta['targetForum'] ) ) {
 			$forum_id = (int) $feed_meta['targetForum'];
@@ -401,7 +411,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			}
 		}
 
-		if ( ! function_exists( 'gravityops_forum_can' ) || ! gravityops_forum_can( 'post', $forum_id, $entry['created_by'] ?? null ) ) {
+		if ( ! $skip_permissions && ( ! function_exists( 'gravityops_forum_can' ) || ! gravityops_forum_can( 'post', $forum_id, $entry['created_by'] ?? null ) ) ) {
 			return new WP_Error( 'gofrm_unauthorized', 'You do not have permission to post topics in this forum.' );
 		}
 
@@ -429,11 +439,17 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 	 * @param array $entry     The entry data.
 	 * @param array $form      The form data.
 	 * @param array $feed_meta Optional feed meta mapping.
+	 * @param array $args      Optional. 'skip_permissions' (bool) skips the forum ACL and locked-topic
+	 *                         checks; only for trusted server-side callers that have checked capabilities
+	 *                         themselves. 'last_post_at' sets the topic's last post time: absent or null
+	 *                         writes the current site time, a string is written as given, false skips it.
 	 * @return int|WP_Error
 	 */
-	public function create_post_from_entry( $entry, $form, $feed_meta = [] ) {
-		$addon    = Gravity_Ops_Forum_Addon::get_instance();
-		$topic_id = 0;
+	public function create_post_from_entry( $entry, $form, $feed_meta = [], $args = [] ) {
+		$addon            = Gravity_Ops_Forum_Addon::get_instance();
+		$topic_id         = 0;
+		$args             = is_array( $args ) ? $args : [];
+		$skip_permissions = ! empty( $args['skip_permissions'] );
 
 		if ( ! empty( $feed_meta['replyTopicId'] ) ) {
 			$topic_id_field = is_array( $feed_meta['replyTopicId'] ) ? ( $feed_meta['replyTopicId']['topic_id'] ?? 0 ) : $feed_meta['replyTopicId'];
@@ -473,7 +489,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 
 		// Block replies to locked topics (moderators may still post).
 		$is_locked = (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'is_locked' );
-		if ( 1 === $is_locked ) {
+		if ( 1 === $is_locked && ! $skip_permissions ) {
 			if ( ! function_exists( 'gravityops_forum_can' ) || ! gravityops_forum_can( 'moderate', $forum_id ) ) {
 				return new WP_Error( 'gofrm_topic_locked', 'This topic is locked.' );
 			}
@@ -501,7 +517,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 		}
 
 		// Enforce ACL for reply action.
-		if ( ! function_exists( 'gravityops_forum_can' ) || ! gravityops_forum_can( 'reply', $forum_id, $entry['created_by'] ?? null ) ) {
+		if ( ! $skip_permissions && ( ! function_exists( 'gravityops_forum_can' ) || ! gravityops_forum_can( 'reply', $forum_id, $entry['created_by'] ?? null ) ) ) {
 			return new WP_Error( 'gofrm_unauthorized', 'You do not have permission to reply in this forum.' );
 		}
 
@@ -510,9 +526,65 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 		gform_update_meta( $entry['id'], Gravity_Ops_Forum_Addon::PREFIX . 'is_post', 1 );
 		gform_update_meta( $entry['id'], Gravity_Ops_Forum_Addon::PREFIX . 'forum_id', $forum_id );
 
-		gform_update_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'last_post_at', current_time( 'mysql' ) );
+		$last_post_at = $args['last_post_at'] ?? null;
+		if ( false !== $last_post_at ) {
+			gform_update_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'last_post_at', is_string( $last_post_at ) && '' !== $last_post_at ? $last_post_at : current_time( 'mysql' ) );
+		}
 
 		return $entry['id'];
+	}
+
+	/**
+	 * Set a topic's last post time from its latest active reply, or from the topic itself.
+	 *
+	 * Uses site time, like create_post_from_entry().
+	 *
+	 * @param int $topic_id The topic ID.
+	 * @return bool
+	 */
+	public function refresh_topic_last_post_at( $topic_id ) {
+		$topic_id = absint( $topic_id );
+		$topic    = $topic_id ? GFAPI::get_entry( $topic_id ) : null;
+		if ( ! is_array( $topic ) ) {
+			return false;
+		}
+
+		$latest         = (string) rgar( $topic, 'date_created' );
+		$reply_form_ids = $this->get_form_ids_by_type( 'reply' );
+		if ( ! empty( $reply_form_ids ) ) {
+			$replies = GFAPI::get_entries(
+				$reply_form_ids,
+				[
+					'status'        => 'active',
+					'field_filters' => [
+						[
+							'key'   => Gravity_Ops_Forum_Addon::PREFIX . 'topic_id',
+							'value' => $topic_id,
+						],
+						[
+							'key'   => Gravity_Ops_Forum_Addon::PREFIX . 'is_post',
+							'value' => 1,
+						],
+					],
+				],
+				[
+					'key'       => 'date_created',
+					'direction' => 'DESC',
+				],
+				[ 'page_size' => 1 ]
+			);
+			if ( is_array( $replies ) && ! empty( $replies[0]['date_created'] ) ) {
+				$latest = (string) $replies[0]['date_created'];
+			}
+		}
+
+		if ( '' === $latest ) {
+			return false;
+		}
+
+		gform_update_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'last_post_at', get_date_from_gmt( $latest ) );
+
+		return true;
 	}
 
 	/**
@@ -704,14 +776,8 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			$this->delete_forum( $forum['id'] );
 		}
 
-		// Delete board form assignments.
-		$wpdb->delete(
-            $addon->get_form_assignment_table_name(),
-            [
-				'entity_type' => 'board',
-				'entity_id'   => $id,
-			]
-            );
+		// Delete board form assignments, and their linked feeds on premium.
+		$this->delete_entity_form_assignments( 'board', $id );
 
 		// Delete board.
 		return (bool) $wpdb->delete( $addon->get_board_table_name(), [ 'id' => $id ] );
@@ -806,38 +872,413 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			$this->trash_entries_in_batches( $form_ids, $search_criteria );
 		}
 
-		$wpdb->delete(
-			$addon->get_form_assignment_table_name(),
-			[
-				'entity_type' => 'forum',
-				'entity_id'   => $id,
-			]
-		);
+		// Delete forum form assignments, and their linked feeds on premium.
+		$this->delete_entity_form_assignments( 'forum', $id );
 
 		return (bool) $wpdb->delete( $addon->get_forum_table_name(), [ 'id' => $id ] );
 	}
 
 	/**
-	 * Get all access sets.
+	 * Delete the form assignments of a board or forum through the add-on, so linked feeds go too.
 	 *
-	 * @return array
+	 * @param string $entity_type board or forum.
+	 * @param int    $entity_id   The board or forum ID.
+	 * @return void
+	 */
+	private function delete_entity_form_assignments( $entity_type, $entity_id ) {
+		global $wpdb;
+		$addon = Gravity_Ops_Forum_Addon::get_instance();
+		$table = $addon->get_form_assignment_table_name();
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM $table WHERE entity_type = %s AND entity_id = %d", $entity_type, $entity_id ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		foreach ( $ids as $assignment_id ) {
+			$addon->delete_form_assignment( (int) $assignment_id );
+		}
+	}
+
+	/**
+	 * Get all access sets, built-in sets first, then by name.
+	 *
+	 * @return array Normalized access sets (see normalize_access_set_row()).
 	 */
 	public function get_access_sets() {
 		global $wpdb;
 		$addon = Gravity_Ops_Forum_Addon::get_instance();
-		return $wpdb->get_results( "SELECT * FROM {$addon->get_access_table_name()}", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+		$rows = $wpdb->get_results( "SELECT * FROM {$addon->get_access_table_name()} ORDER BY name ASC", ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$sets = array_values( array_filter( array_map( [ $this, 'normalize_access_set_row' ], (array) $rows ) ) );
+		usort(
+			$sets,
+			static function ( $a, $b ) {
+				return [ $b['is_builtin'], strtolower( $a['name'] ) ] <=> [ $a['is_builtin'], strtolower( $b['name'] ) ];
+			}
+		);
+
+		return $sets;
 	}
 
 	/**
 	 * Get a single access set.
 	 *
 	 * @param int $id The access set ID.
-	 * @return array|null
+	 * @return array|null Normalized access set (see normalize_access_set_row()).
 	 */
 	public function get_access_set( $id ) {
 		global $wpdb;
 		$addon = Gravity_Ops_Forum_Addon::get_instance();
-		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$addon->get_access_table_name()} WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$addon->get_access_table_name()} WHERE id = %d", $id ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return $this->normalize_access_set_row( $row );
+	}
+
+	/**
+	 * Get a single access set by its slug.
+	 *
+	 * @param string $slug The access set slug.
+	 * @return array|null Normalized access set (see normalize_access_set_row()).
+	 */
+	public function get_access_set_by_slug( $slug ) {
+		global $wpdb;
+		$addon = Gravity_Ops_Forum_Addon::get_instance();
+
+		if ( ! is_string( $slug ) || '' === $slug ) {
+			return null;
+		}
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$addon->get_access_table_name()} WHERE slug = %s LIMIT 1", $slug ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return $this->normalize_access_set_row( $row );
+	}
+
+	/**
+	 * Normalize an access set row for the admin UI and abilities.
+	 *
+	 * @param array|null $row The database row.
+	 * @return array|null {
+	 *     @type int    $id            Access set ID.
+	 *     @type string $slug          Stable identifier.
+	 *     @type string $name          Display name.
+	 *     @type bool   $is_builtin    Whether it is one of the default sets (cannot be deleted, slug locked).
+	 *     @type bool   $all_forums    Whether it applies to all forums, ignoring audience keys (premium).
+	 *     @type array  $permissions   The five built-in permissions as booleans.
+	 *     @type array  $audience_keys Every other enabled key.
+	 *     @type string $caps_json     The stored capabilities, for existing callers.
+	 * }
+	 */
+	public function normalize_access_set_row( $row ) {
+		if ( ! is_array( $row ) || empty( $row['id'] ) ) {
+			return null;
+		}
+
+		$caps = json_decode( (string) ( $row['caps_json'] ?? '' ), true );
+		$caps = is_array( $caps ) ? $caps : [];
+
+		$permissions = [];
+		foreach ( Gravity_Ops_Forum_Permissions::BUILTIN_CAPS as $cap ) {
+			$permissions[ $cap ] = ! empty( $caps[ $cap ] );
+		}
+
+		$audience_keys = [];
+		foreach ( $caps as $key => $enabled ) {
+			if ( $enabled && ! in_array( (string) $key, Gravity_Ops_Forum_Permissions::BUILTIN_CAPS, true ) ) {
+				$audience_keys[] = (string) $key;
+			}
+		}
+
+		return [
+			'id'            => (int) $row['id'],
+			'slug'          => (string) ( $row['slug'] ?? '' ),
+			'name'          => (string) ( $row['name'] ?? '' ),
+			'is_builtin'    => ! empty( $row['is_builtin'] ),
+			'all_forums'    => ! empty( $row['all_forums'] ),
+			'permissions'   => $permissions,
+			'audience_keys' => $audience_keys,
+			'caps_json'     => (string) ( $row['caps_json'] ?? '' ),
+		];
+	}
+
+	/**
+	 * Validate access set input without saving it.
+	 *
+	 * @param array $data    Input: name, slug?, permissions (the five built-in permissions),
+	 *                       audience_keys? (string[]), all_forums? (bool).
+	 * @param int   $id      The set being updated, or 0 to create one.
+	 * @param array $options 'allow_premium' (bool): whether audience keys and all_forums may change.
+	 *                       Without it, input that changes them is refused and stored values are kept.
+	 * @return array|WP_Error Normalized values: id, name, slug, permissions, audience_keys, all_forums, is_builtin.
+	 */
+	public function validate_access_set( $data, $id = 0, $options = [] ) {
+		$data     = is_object( $data ) ? (array) $data : ( is_array( $data ) ? $data : [] );
+		$options  = is_array( $options ) ? $options : [];
+		$id       = absint( $id );
+		$existing = $id ? $this->get_access_set( $id ) : null;
+
+		if ( $id && ! $existing ) {
+			return new WP_Error( 'gofrm_access_not_found', 'That access set does not exist.', [ 'status' => 404 ] );
+		}
+
+		$name = sanitize_text_field( is_scalar( $data['name'] ?? null ) ? (string) $data['name'] : (string) ( $existing['name'] ?? '' ) );
+		if ( '' === $name || mb_strlen( $name ) > 100 ) {
+			return new WP_Error( 'gofrm_access_name_required', 'Enter a name of 1 to 100 characters.', [ 'status' => 400 ] );
+		}
+		if ( $this->find_access_set_id( 'name', $name, $id ) ) {
+			return new WP_Error( 'gofrm_access_name_taken', 'Another access set already uses that name.', [ 'status' => 409 ] );
+		}
+
+		$requested_slug = is_scalar( $data['slug'] ?? null ) ? trim( (string) $data['slug'] ) : '';
+		if ( $existing && $existing['is_builtin'] ) {
+			if ( '' !== $requested_slug && sanitize_title( $requested_slug ) !== $existing['slug'] ) {
+				return new WP_Error( 'gofrm_access_slug_locked', 'The slug of a built-in access set cannot be changed.', [ 'status' => 400 ] );
+			}
+			$slug = $existing['slug'];
+		} elseif ( $existing && '' !== $requested_slug ) {
+			$slug = substr( sanitize_title( $requested_slug ), 0, 100 );
+			if ( '' === $slug || $this->find_access_set_id( 'slug', $slug, $id ) ) {
+				return new WP_Error( 'gofrm_access_slug_taken', 'Another access set already uses that slug.', [ 'status' => 409 ] );
+			}
+		} elseif ( $existing && '' !== $existing['slug'] ) {
+			$slug = $existing['slug'];
+		} else {
+			$slug = $this->get_unique_access_set_slug( '' !== $requested_slug ? $requested_slug : $name, $id );
+		}
+
+		$permissions_input = $data['permissions'] ?? ( $existing ? $existing['permissions'] : [] );
+		$permissions_input = is_object( $permissions_input ) ? (array) $permissions_input : $permissions_input;
+		if ( ! is_array( $permissions_input ) ) {
+			return new WP_Error( 'gofrm_access_invalid_permission', 'Permissions must be an object of view, post, reply, edit_own and moderate.', [ 'status' => 400 ] );
+		}
+		foreach ( array_keys( $permissions_input ) as $key ) {
+			if ( ! in_array( (string) $key, Gravity_Ops_Forum_Permissions::BUILTIN_CAPS, true ) ) {
+				return new WP_Error( 'gofrm_access_invalid_permission', sprintf( 'Unknown permission "%s". Use view, post, reply, edit_own or moderate; private audiences use audience keys.', $key ), [ 'status' => 400 ] );
+			}
+		}
+		$permissions = [];
+		foreach ( Gravity_Ops_Forum_Permissions::BUILTIN_CAPS as $cap ) {
+			$permissions[ $cap ] = ! empty( $permissions_input[ $cap ] );
+		}
+
+		$stored_keys = $existing ? $existing['audience_keys'] : [];
+		$stored_all  = $existing && $existing['all_forums'];
+		$keys_given  = array_key_exists( 'audience_keys', $data ) && null !== $data['audience_keys'];
+		$all_given   = array_key_exists( 'all_forums', $data ) && null !== $data['all_forums'];
+
+		$audience_keys = $stored_keys;
+		if ( $keys_given ) {
+			$audience_keys = $this->validate_audience_keys( $data['audience_keys'] );
+			if ( is_wp_error( $audience_keys ) ) {
+				return $audience_keys;
+			}
+		}
+		$all_forums = $all_given ? (bool) $data['all_forums'] : $stored_all;
+
+		if ( empty( $options['allow_premium'] ) ) {
+			$sorted_given  = $audience_keys;
+			$sorted_stored = $stored_keys;
+			sort( $sorted_given );
+			sort( $sorted_stored );
+			if ( $sorted_given !== $sorted_stored || $all_forums !== $stored_all ) {
+				return new WP_Error( 'gofrm_premium_required', 'Audience keys and "Applies to all forums" need GravityOps Forum Premium. Leave them out to keep the stored values.', [ 'status' => 403 ] );
+			}
+		}
+
+		if ( $all_forums && $id && 'anonymous' === array_search( $id, $this->get_role_access_map(), true ) ) {
+			return new WP_Error( 'gofrm_access_all_forums_anonymous', 'This set is mapped to visitors (anonymous). A set that applies to all forums would open private audience forums to them; map visitors to another set first.', [ 'status' => 400 ] );
+		}
+
+		return [
+			'id'            => $id,
+			'name'          => $name,
+			'slug'          => $slug,
+			'permissions'   => $permissions,
+			'audience_keys' => array_values( $audience_keys ),
+			'all_forums'    => $all_forums,
+			'is_builtin'    => $existing && $existing['is_builtin'],
+		];
+	}
+
+	/**
+	 * Validate a list of audience keys.
+	 *
+	 * @param mixed $keys The submitted keys.
+	 * @return string[]|WP_Error
+	 */
+	private function validate_audience_keys( $keys ) {
+		if ( ! is_array( $keys ) ) {
+			return new WP_Error( 'gofrm_access_invalid_key', 'Audience keys must be a list.', [ 'status' => 400 ] );
+		}
+
+		$valid = [];
+		foreach ( $keys as $key ) {
+			if ( ! is_string( $key ) || ! preg_match( '/^[a-z][a-z0-9_]{2,62}$/', $key ) || in_array( $key, Gravity_Ops_Forum_Permissions::BUILTIN_CAPS, true ) || str_starts_with( $key, 'gofrm_' ) ) {
+				return new WP_Error( 'gofrm_access_invalid_key', sprintf( 'Invalid audience key "%s". Use 3 to 63 lowercase letters, digits or underscores starting with a letter, not a built-in permission and not starting with gofrm_.', is_scalar( $key ) ? (string) $key : '' ), [ 'status' => 400 ] );
+			}
+			$valid[] = $key;
+		}
+
+		$valid = array_values( array_unique( $valid ) );
+		if ( count( $valid ) > self::MAX_AUDIENCE_KEYS ) {
+			return new WP_Error( 'gofrm_access_too_many_keys', sprintf( 'An access set can have at most %d audience keys.', self::MAX_AUDIENCE_KEYS ), [ 'status' => 400 ] );
+		}
+
+		return $valid;
+	}
+
+	/**
+	 * Create or update an access set.
+	 *
+	 * @param array $data    Input: id? (update when set), name, slug?, permissions, audience_keys?, all_forums?.
+	 * @param array $options 'allow_premium' (bool), set by the caller from the plan check.
+	 * @return int|WP_Error The access set ID.
+	 */
+	public function save_access_set( $data, $options = [] ) {
+		global $wpdb;
+		$addon = Gravity_Ops_Forum_Addon::get_instance();
+		$data  = is_object( $data ) ? (array) $data : ( is_array( $data ) ? $data : [] );
+		$id    = absint( $data['id'] ?? 0 );
+
+		$valid = $this->validate_access_set( $data, $id, $options );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+
+		$values = [
+			'name'       => $valid['name'],
+			'slug'       => $valid['slug'],
+			'caps_json'  => wp_json_encode( $valid['permissions'] + array_fill_keys( $valid['audience_keys'], true ) ),
+			'all_forums' => $valid['all_forums'] ? 1 : 0,
+		];
+
+		$is_new = ! $id;
+		if ( $is_new ) {
+			$values['is_builtin'] = 0;
+			if ( ! $wpdb->insert( $addon->get_access_table_name(), $values ) ) {
+				return new WP_Error( 'gofrm_access_save_failed', 'The access set could not be saved.', [ 'status' => 500 ] );
+			}
+			$id = $wpdb->insert_id;
+		} elseif ( false === $wpdb->update( $addon->get_access_table_name(), $values, [ 'id' => $id ] ) ) {
+			return new WP_Error( 'gofrm_access_save_failed', 'The access set could not be saved.', [ 'status' => 500 ] );
+		}
+
+		/**
+		 * Fires after an access set is created or updated.
+		 *
+		 * @param int   $id     The access set ID.
+		 * @param array $set    The normalized access set.
+		 * @param bool  $is_new Whether it was created.
+		 */
+		do_action( 'gofrm_access_set_saved', $id, $this->get_access_set( $id ), $is_new );
+
+		return $id;
+	}
+
+	/**
+	 * Delete an access set and its role mappings.
+	 *
+	 * @param int $id The access set ID.
+	 * @return true|WP_Error Refused for built-in sets and sets forums use.
+	 */
+	public function delete_access_set( $id ) {
+		global $wpdb;
+		$addon = Gravity_Ops_Forum_Addon::get_instance();
+		$id    = absint( $id );
+		$set   = $id ? $this->get_access_set( $id ) : null;
+
+		if ( ! $set ) {
+			return new WP_Error( 'gofrm_access_not_found', 'That access set does not exist.', [ 'status' => 404 ] );
+		}
+
+		if ( $set['is_builtin'] ) {
+			return new WP_Error( 'gofrm_access_builtin', 'Built-in access sets cannot be deleted.', [ 'status' => 409 ] );
+		}
+
+		$usage = $this->get_access_set_usage( $id );
+		if ( $usage['forums'] ) {
+			$labels = [];
+			foreach ( $usage['forums'] as $forum ) {
+				$labels[] = sprintf( '%s (#%d, %s)', $forum['name'], $forum['id'], 'topic' === $forum['as'] ? 'start topics' : 'access' );
+			}
+
+			return new WP_Error(
+				'gofrm_access_in_use',
+				'Used by: ' . implode( ', ', $labels ) . '. Choose another access set for these forums first.',
+				[
+					'status' => 409,
+					'forums' => $usage['forums'],
+				]
+			);
+		}
+
+		$wpdb->delete( $addon->get_access_map_table_name(), [ 'access_id' => $id ] );
+		if ( ! $wpdb->delete( $addon->get_access_table_name(), [ 'id' => $id ] ) ) {
+			return new WP_Error( 'gofrm_access_delete_failed', 'The access set could not be deleted.', [ 'status' => 500 ] );
+		}
+
+		foreach ( $usage['roles'] as $role ) {
+			/** This action is documented in map_role_to_access(). */
+			do_action( 'gofrm_role_access_changed', $role, 0, $id );
+		}
+
+		/**
+		 * Fires after an access set is deleted.
+		 *
+		 * @param int      $id             The deleted access set ID.
+		 * @param array    $set            The access set as it was.
+		 * @param string[] $unmapped_roles The roles that were mapped to it and now have no forum access set.
+		 */
+		do_action( 'gofrm_access_set_deleted', $id, $set, $usage['roles'] );
+
+		return true;
+	}
+
+	/**
+	 * Get the forums and roles that use an access set.
+	 *
+	 * @param int $id The access set ID.
+	 * @return array{forums: array<int,array{id:int,name:string,board_id:int,as:string}>, roles: string[]}
+	 *               "as" is "access" for the forum's access set, "topic" for its start-topics set.
+	 */
+	public function get_access_set_usage( $id ) {
+		global $wpdb;
+		$addon = Gravity_Ops_Forum_Addon::get_instance();
+		$id    = absint( $id );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, name, board_id, access_id, topic_access_id FROM {$addon->get_forum_table_name()} WHERE access_id = %d OR topic_access_id = %d ORDER BY name ASC", $id, $id ), ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$forums = [];
+		foreach ( (array) $rows as $row ) {
+			$columns = [
+				'access_id'       => 'access',
+				'topic_access_id' => 'topic',
+			];
+			foreach ( $columns as $column => $as ) {
+				if ( (int) $row[ $column ] === $id ) {
+					$forums[] = [
+						'id'       => (int) $row['id'],
+						'name'     => (string) $row['name'],
+						'board_id' => (int) $row['board_id'],
+						'as'       => $as,
+					];
+				}
+			}
+		}
+
+		return [
+			'forums' => $forums,
+			'roles'  => array_values( array_map( 'strval', $this->get_mapped_roles( $id ) ) ),
+		];
 	}
 
 	/**
@@ -865,27 +1306,145 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 	}
 
 	/**
-	 * Map a WP role to an access set.
+	 * Map a WP role to an access set, replacing the role's current mapping.
 	 *
-	 * @param string $role      The WP role.
+	 * @param string $role      The WP role, or "anonymous" for visitors.
 	 * @param int    $access_id The access set ID.
-	 * @return bool
+	 * @return true|WP_Error
 	 */
 	public function map_role_to_access( $role, $access_id ) {
 		global $wpdb;
 		$addon = Gravity_Ops_Forum_Addon::get_instance();
+		$role  = is_string( $role ) ? $role : '';
+
+		if ( '' === $role ) {
+			return new WP_Error( 'gofrm_access_role_required', 'Choose a role.', [ 'status' => 400 ] );
+		}
+
+		$set = $this->get_access_set( $access_id );
+		if ( ! $set ) {
+			return new WP_Error( 'gofrm_access_not_found', 'That access set does not exist.', [ 'status' => 404 ] );
+		}
+
+		if ( 'anonymous' === $role && $set['all_forums'] ) {
+			return new WP_Error( 'gofrm_access_all_forums_anonymous', 'Visitors (anonymous) cannot be mapped to a set that applies to all forums, because it would open private audience forums to them.', [ 'status' => 400 ] );
+		}
+
+		$previous = $this->get_role_access_map()[ $role ] ?? 0;
 
 		// Remove existing mapping for this role
 		$wpdb->delete( $addon->get_access_map_table_name(), [ 'wp_role' => $role ] );
 
 		// Add new mapping
-		return (bool) $wpdb->insert(
+		$inserted = $wpdb->insert(
 			$addon->get_access_map_table_name(),
 			[
 				'wp_role'   => $role,
-				'access_id' => $access_id,
+				'access_id' => $set['id'],
 			]
 		);
+
+		if ( ! $inserted ) {
+			return new WP_Error( 'gofrm_access_map_failed', 'The role could not be mapped.', [ 'status' => 500 ] );
+		}
+
+		/**
+		 * Fires after a role's access set changes.
+		 *
+		 * @param string $role            The role, or "anonymous".
+		 * @param int    $new_set_id      The new access set ID, 0 when the role was unmapped.
+		 * @param int    $previous_set_id The previous access set ID, 0 when the role had none.
+		 */
+		do_action( 'gofrm_role_access_changed', $role, $set['id'], $previous );
+
+		return true;
+	}
+
+	/**
+	 * Remove a role's access set mapping.
+	 *
+	 * @param string $role The WP role, or "anonymous".
+	 * @return bool Whether a mapping was removed.
+	 */
+	public function unmap_role( $role ) {
+		global $wpdb;
+		$addon = Gravity_Ops_Forum_Addon::get_instance();
+
+		if ( ! is_string( $role ) || '' === $role ) {
+			return false;
+		}
+
+		$previous = $this->get_role_access_map()[ $role ] ?? 0;
+		$deleted  = (bool) $wpdb->delete( $addon->get_access_map_table_name(), [ 'wp_role' => $role ] );
+
+		if ( $deleted ) {
+			/** This action is documented in map_role_to_access(). */
+			do_action( 'gofrm_role_access_changed', $role, 0, $previous );
+		}
+
+		return $deleted;
+	}
+
+	/**
+	 * Get every role's mapped access set.
+	 *
+	 * @return array<string,int> Role => access set ID.
+	 */
+	public function get_role_access_map() {
+		global $wpdb;
+		$addon = Gravity_Ops_Forum_Addon::get_instance();
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from the add-on.
+		$rows = $wpdb->get_results( "SELECT wp_role, access_id FROM {$addon->get_access_map_table_name()} ORDER BY id ASC", ARRAY_A );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$map = [];
+		foreach ( (array) $rows as $row ) {
+			$map[ (string) $row['wp_role'] ] = (int) $row['access_id'];
+		}
+
+		return $map;
+	}
+
+	/**
+	 * Make a unique access set slug.
+	 *
+	 * @param string $base       The name or requested slug.
+	 * @param int    $exclude_id The set being updated, if any.
+	 * @return string
+	 */
+	public function get_unique_access_set_slug( $base, $exclude_id = 0 ) {
+		$base = trim( substr( sanitize_title( (string) $base ), 0, 90 ), '-' );
+		$base = '' !== $base ? $base : 'access-set';
+
+		$slug   = $base;
+		$suffix = 2;
+
+		while ( $this->find_access_set_id( 'slug', $slug, $exclude_id ) ) {
+			$slug = $base . '-' . $suffix;
+			++$suffix;
+		}
+
+		return $slug;
+	}
+
+	/**
+	 * Find another access set with the same name (case-insensitive) or slug.
+	 *
+	 * @param string $column     name or slug.
+	 * @param string $value      The value to look for.
+	 * @param int    $exclude_id The set to ignore.
+	 * @return int The matching set ID, or 0.
+	 */
+	private function find_access_set_id( $column, $value, $exclude_id = 0 ) {
+		global $wpdb;
+		$addon  = Gravity_Ops_Forum_Addon::get_instance();
+		$table  = $addon->get_access_table_name();
+		$column = 'slug' === $column ? 'slug' : 'name';
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table and column names are fixed above.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table WHERE LOWER($column) = LOWER(%s) AND id != %d LIMIT 1", $value, absint( $exclude_id ) ) );
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**

@@ -47,6 +47,9 @@ Mapping determines which fields from your Gravity Form are used to populate the 
 > **Premium Tier and Above: Multiple Mappings Allowed**  
 > Premium users can assign the same form to multiple contexts with different mappings. When doing so, use Feed Conditional Logic to ensure each feed only runs in its intended context.
 
+> [!NOTE]
+> On Premium, every assignment is linked to one Gravity Forms feed and the two stay in sync: the assignment holds the form type, target, and field mapping, and the feed holds its name, conditional logic, and active state. Deleting a form removes its assignments on every plan.
+
 > [!IMPORTANT]
 > **Premium Tier and Above: Multiple Assignments per Forum/Board**  
 > Premium users can assign multiple Topic or Reply forms to the same Forum or Board. This is most useful when paired with Feed Conditional Logic to direct submissions correctly.

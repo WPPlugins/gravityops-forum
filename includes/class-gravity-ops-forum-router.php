@@ -76,7 +76,8 @@ class Gravity_Ops_Forum_Router {
         $topic_id = absint( get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ) );
         $not_found = false;
         if ( $forum_slug || $topic_id ) {
-            $forum = $this->repository->get_forum_by_slug( $forum_slug );
+            // A topic-only URL (?gofrm_topic=) names no forum, so use the topic's own forum, as the topic template does.
+            $forum = ( $forum_slug ? $this->repository->get_forum_by_slug( $forum_slug ) : $this->repository->get_forum_by_id( (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' ) ) );
             $not_found = !$forum || !gravityops_forum_can( 'view', (int) $forum['id'] );
             if ( !$not_found && get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ) ) {
                 $topic = $this->repository->get_topic( $topic_id );

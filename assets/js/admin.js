@@ -1,3 +1,4 @@
+/* global gofrmAdmin */
 jQuery(document).ready(function ($) {
 	// General toggle handler
 	$('.gofrm-toggle-target').on('click', function (e) {
@@ -5,6 +6,25 @@ jQuery(document).ready(function ($) {
 		const target = $(this).data('target');
 		if (target) {
 			$(target).toggle();
+		}
+	});
+
+	// Confirm destructive actions; the message comes from the data-gofrm-confirm attribute.
+	$(document).on('click', '[data-gofrm-confirm]', function (e) {
+		// eslint-disable-next-line no-alert
+		if (!window.confirm($(this).data('gofrm-confirm'))) {
+			e.preventDefault();
+			e.stopImmediatePropagation();
+		}
+	});
+
+	// New forum: an access set with audience keys presets the private status (premium).
+	$('#gofrm_access_id').on('change', function () {
+		const status = $(this)
+			.find('option:selected')
+			.data('gofrm-private-status');
+		if (status) {
+			$('#gofrm_forum_status').val(status);
 		}
 	});
 

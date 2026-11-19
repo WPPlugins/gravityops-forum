@@ -4,18 +4,38 @@ With the **Premium tier and above**, you can use Gravity Forms Feeds to automate
 
 ## How it Works
 
-When you assign a form as a Topic or Reply form in the **Forms** tab of GravityOps Forum, an "Automated Feed" is automatically created for that form (Premium tier and above).
+A Forum feed and a **Form Assignment** (on the **Forms** tab) describe the same thing: which form creates which kind of content for which target. On Premium they stay linked, and you can start from either side:
 
-You can then go to the **Settings > GravityOps Forum** menu of that form to:
-1.  Enable/Disable the feed.
-2.  Add **Conditional Logic** (e.g., only create a topic if the user selects a specific category).
-3.  Adjust field mapping.
+-   **From the Forms tab:** saving an assignment creates its feed, or updates the feed it is linked to. A new feed is named "Forum: Topic (target)"; rename it freely.
+-   **From the form's Feeds screen:** open the form, go to **Settings > GravityOps Forum**, and click **Add New**. Saving the feed creates its Form Assignment, or updates the one it is linked to.
 
-### Syncing and Takeover
+The assignment holds the form type, the target (global, board, or forum), and the field mapping. The feed keeps its own name, conditional logic, and active state. Changing the target on either side moves the other with it; it never creates a second feed or assignment.
 
-- **Feed-Driven Processing:** In Premium, posting is feed-driven at submission time. Active feeds (including conditional logic) determine whether forum entities are created.
-- **Assignment Sync:** Form assignments and feeds stay synchronized so the admin UI remains consistent, but runtime creation follows active feed behavior.
-- **Bi-directional Deletion:** Deleting a synced feed will also remove the corresponding form assignment, and deleting a synced assignment removes its automated feed.
+A form can have only one Forum feed per target. If you pick a target that another feed on the form already uses, the feed shows an error naming that feed: edit that feed instead.
+
+### Deleting and deactivating
+
+-   **Deleting an assignment** deletes its feed. The confirmation names the feed.
+-   **Deleting a feed** from the Feeds screen deletes its assignment. The confirmation says so.
+-   **Deleting a form** removes its assignments (on every plan) and its feeds.
+-   **Deleting a board or forum** removes its assignments and their feeds.
+-   **Deactivating a feed** keeps the assignment, but Premium stops creating content from that form for that target. The Forms tab shows a "Feed inactive" badge with a link to the feed.
+
+### Feeds created or changed outside the Forum
+
+Feeds created through the Gravity Forms REST API, `GFAPI::add_feed()`, or abilities get an assignment right away. If the feed's mapping is invalid or its target is taken, no assignment is created, and the feed list shows "Not linked" with the reason.
+
+Gravity Forms has no hook for feeds changed or deleted through the API, so the plugin checks again when you open the Forms tab or the form's Feeds screen:
+
+-   A changed feed's target and mapping are copied into its assignment.
+-   An assignment whose feed was deleted is kept, unlinked, and flagged "Feed deleted outside the Forum", with **Recreate feed** and **Delete assignment** buttons. Nothing is deleted while you view a page.
+-   An assignment with no feed gets one. This is also what happens once when a site upgrades from the free version, which uses assignments without feeds.
+
+The Forms tab shows a notice when this check changed anything or found a feed it could not link.
+
+### Feed-driven processing
+
+In Premium, posting is feed-driven at submission time. Active feeds (including conditional logic) determine whether forum entities are created. The free version has no feeds and creates content from Form Assignments.
 
 ## Why use Feeds instead of standard assignments?
 

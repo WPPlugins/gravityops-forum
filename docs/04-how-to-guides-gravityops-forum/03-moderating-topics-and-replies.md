@@ -67,3 +67,10 @@ By default, the person who created a topic or reply (the author) has control ove
 These controls appear as **Lock My Topic**, **Unlock My Topic**, **Delete My Topic**, **Edit My Topic**, or simple **Edit** and **Delete** buttons on your own replies.
 
 Note: Authors can only see the **Unlock My Topic** button if they were the one who locked the topic. If a moderator locked the topic, the button will be hidden for the author.
+
+## 8. Moderators for Private Forums (Premium)
+
+A forum that uses an access set with audience keys admits only sets with the same keys, so the built-in **Moderator** set cannot reach it on its own.
+
+*   **Staff who moderate every forum:** on the **Access** tab, edit the moderator set and turn on **Applies to all forums**. Its members can then view and moderate every forum, including private audience forums. It is off by default and has no effect without Premium.
+*   **Moderators of one client or course:** add a set with that audience's key plus **Moderate**, and map the moderators' role to it. They moderate only that audience's forums.

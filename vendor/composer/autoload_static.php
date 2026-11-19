@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitbee4fb3d76c438253ac9c6edc239c8e5
+class ComposerStaticInitf8a923dc32dedb717d4a2f7f69cf6ab6
 {
     public static $files = array (
         '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
@@ -13,8 +13,16 @@ class ComposerStaticInitbee4fb3d76c438253ac9c6edc239c8e5
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'Gravity_Flow_Step_Forum' => __DIR__ . '/../..' . '/includes/class-gravity-flow-step-forum.php',
+        'Gravity_Ops_Forum_Access_Abilities' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-access-abilities.php',
         'Gravity_Ops_Forum_Addon' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-addon.php',
         'Gravity_Ops_Forum_Entry_Repository' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-entry-repository.php',
+        'Gravity_Ops_Forum_Import_Abilities' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-import-abilities.php',
+        'Gravity_Ops_Forum_Import_Source' => __DIR__ . '/../..' . '/includes/interface-gravity-ops-forum-import-source.php',
+        'Gravity_Ops_Forum_Import_Source_Bbpress' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-import-source-bbpress.php',
+        'Gravity_Ops_Forum_Import_Source_Wpforo' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-import-source-wpforo.php',
+        'Gravity_Ops_Forum_Import_Source_Wxr' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-import-source-wxr.php',
+        'Gravity_Ops_Forum_Import_Tools' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-import-tools.php',
+        'Gravity_Ops_Forum_Importer' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-importer.php',
         'Gravity_Ops_Forum_Nav_Menu' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-nav-menu.php',
         'Gravity_Ops_Forum_Permissions' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-permissions.php',
         'Gravity_Ops_Forum_Repository' => __DIR__ . '/../..' . '/includes/interface-gravity-ops-forum-repository.php',
@@ -29,7 +37,7 @@ class ComposerStaticInitbee4fb3d76c438253ac9c6edc239c8e5
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInitbee4fb3d76c438253ac9c6edc239c8e5::$classMap;
+            $loader->classMap = ComposerStaticInitf8a923dc32dedb717d4a2f7f69cf6ab6::$classMap;
 
         }, null, ClassLoader::class);
     }

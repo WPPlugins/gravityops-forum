@@ -44,7 +44,7 @@ class ReviewPrompter {
     private $review_url_or_params;
 
 	/**
-	 * Capability required to view and act on the prompt.
+	 * Capability required to view and act on the prompt. Empty means the suite default.
 	 *
 	 * @var string
 	 */
@@ -56,9 +56,9 @@ class ReviewPrompter {
      * @param string       $prefix A unique prefix used for options and notices.
      * @param string       $plugin_title The title of the plugin.
      * @param string|array $review_url_or_params The URL for submitting a review.
-	 * @param string       $capability Capability required to view and act on the prompt.
+	 * @param string       $capability Capability required to view and act on the prompt. Empty uses the suite default.
      */
-	public function __construct( $prefix, $plugin_title, $review_url_or_params, $capability = 'gform_full_access' ) {
+	public function __construct( $prefix, $plugin_title, $review_url_or_params, $capability = '' ) {
 		$this->prefix               = $prefix;
 		$this->plugin_title         = $plugin_title;
 		$this->review_url_or_params = $review_url_or_params;
@@ -66,10 +66,19 @@ class ReviewPrompter {
 	}
 
 	/**
+	 * Capability required to view and act on the prompt, resolved at check time.
+	 *
+	 * @return string
+	 */
+	private function capability() {
+		return DefaultCapability::resolve( $this->capability );
+	}
+
+	/**
 	 * Initialize the hooks.
 	 */
 	public function init() {
-		if ( ! current_user_can( $this->capability ) ) {
+		if ( ! current_user_can( $this->capability() ) ) {
 			return;
 		}
 
@@ -87,13 +96,13 @@ class ReviewPrompter {
 		$capability = isset( $_POST['capability'] ) ? sanitize_text_field( wp_unslash( $_POST['capability'] ) ) : '';
 
 		// The nonce is bound to the prompter's capability, so a posted capability cannot be swapped for another.
-		// Notices rendered without one predate this and keep the Gravity Forms default.
+		// Notices rendered without one predate this and use the suite default.
 		$nonce_action = '' === $capability ? 'gops_dismiss_review_' . $prefix : self::dismiss_nonce_action( $prefix, $capability );
 		if ( '' === $prefix || ! wp_verify_nonce( $nonce, $nonce_action ) ) {
 			wp_send_json_error( [ 'message' => 'Security check failed. Refresh and try again.' ], 403 );
 		}
 
-		if ( ! current_user_can( '' === $capability ? 'gform_full_access' : $capability ) ) {
+		if ( ! current_user_can( DefaultCapability::resolve( $capability ) ) ) {
 			wp_send_json_error( [ 'message' => 'You do not have permission to dismiss this prompt.' ], 403 );
 		}
 
@@ -125,7 +134,7 @@ class ReviewPrompter {
 	 * @param int $days          Days since the prompter first ran before showing the notice regardless of usage.
 	 */
 	public function maybe_show_review_request( $current_count, $threshold, $days = 14 ) {
-		if ( ! current_user_can( $this->capability ) ) {
+		if ( ! current_user_can( $this->capability() ) ) {
 			return;
 		}
 
@@ -167,7 +176,7 @@ class ReviewPrompter {
 		$submitted  = isset( $_POST[ $action_key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $action_key ] ) ) : false;
 
 		if ( $submitted ) {
-			if ( ! current_user_can( $this->capability ) ) {
+			if ( ! current_user_can( $this->capability() ) ) {
 				return;
 			}
 
@@ -204,7 +213,7 @@ class ReviewPrompter {
 	 * Renders the actual HTML admin notice.
 	 */
 	public function render_notice() {
-		if ( ! current_user_can( $this->capability ) ) {
+		if ( ! current_user_can( $this->capability() ) ) {
 			return;
 		}
 
@@ -237,8 +246,8 @@ class ReviewPrompter {
             <div class="<?= esc_attr( $notice_classes . ' gops-feedback-notice gops-review-notice' ); ?>"
 				data-gops-feedback-action="gops_dismiss_review"
 				data-gops-feedback-prefix="<?= esc_attr( $this->prefix ); ?>"
-				data-gops-feedback-capability="<?= esc_attr( $this->capability ); ?>"
-				data-gops-feedback-nonce="<?= esc_attr( wp_create_nonce( self::dismiss_nonce_action( $this->prefix, $this->capability ) ) ); ?>">
+				data-gops-feedback-capability="<?= esc_attr( $this->capability() ); ?>"
+				data-gops-feedback-nonce="<?= esc_attr( wp_create_nonce( self::dismiss_nonce_action( $this->prefix, $this->capability() ) ) ); ?>">
                 <h3>Thank you for using <?php echo esc_html( $plugin_title ); ?>!</h3>
                 <h4>
                     If it has been helpful, could you do us a big favor and <a

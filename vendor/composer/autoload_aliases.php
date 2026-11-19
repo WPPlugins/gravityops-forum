@@ -92,6 +92,28 @@ namespace GOFRM {
     array (
     ),
   ),
+  'GravityOps\\Core\\SuiteCore\\Abilities\\AbilityGroup' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AbilityGroup',
+    'isabstract' => true,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Abilities',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Abilities\\AbilityGroup',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Abilities\\AbilityRegistrar' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AbilityRegistrar',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Abilities',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Abilities\\AbilityRegistrar',
+    'implements' => 
+    array (
+    ),
+  ),
   'GravityOps\\Core\\SuiteCore\\Admin\\AdminShell' => 
   array (
     'type' => 'class',
@@ -110,6 +132,17 @@ namespace GOFRM {
     'isabstract' => false,
     'namespace' => 'GravityOps\\Core\\SuiteCore\\Admin',
     'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\CampaignNotice',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\SuiteCore\\Admin\\DefaultCapability' => 
+  array (
+    'type' => 'class',
+    'classname' => 'DefaultCapability',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Admin',
+    'extends' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\DefaultCapability',
     'implements' => 
     array (
     ),
@@ -432,6 +465,28 @@ namespace GOFRM {
     'isabstract' => false,
     'namespace' => 'GravityOps\\Core\\Utils',
     'extends' => 'GOFRM\\GravityOps\\Core\\Utils\\AssetHelper',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\SampleAbilities' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SampleAbilities',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\SampleAbilities',
+    'implements' => 
+    array (
+    ),
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\AbilityRegistrarTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AbilityRegistrarTest',
+    'isabstract' => false,
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'extends' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\AbilityRegistrarTest',
     'implements' => 
     array (
     ),
