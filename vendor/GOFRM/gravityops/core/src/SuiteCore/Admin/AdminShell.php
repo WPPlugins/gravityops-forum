@@ -83,6 +83,20 @@ class AdminShell {
     }
 
     /**
+     * Freemius slugs of the registered plugin pages, normalized to lowercase with hyphens.
+     *
+     * @return array<int, string>
+     */
+    public function freemius_slugs() {
+        $slugs = [];
+        foreach ( $this->pages as $slug => $args ) {
+            $fs_slug = is_string( $args['freemius_slug'] ?? null ) && '' !== $args['freemius_slug'] ? $args['freemius_slug'] : (string) $slug;
+            $slugs[] = str_replace( '_', '-', strtolower( $fs_slug ) );
+        }
+        return array_values( array_unique( $slugs ) );
+    }
+
+    /**
      * Read a registered page capability for screen-scoped actions.
      *
      * @param string $slug Registered page identifier.

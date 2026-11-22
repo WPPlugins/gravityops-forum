@@ -106,6 +106,13 @@ class Gravity_Ops_Forum_SEO {
 		if ( 'logout' === $parts[0] ) {
 			return false;
 		}
+		if ( 'user' === $parts[0] && isset( $parts[1] ) && ctype_digit( $parts[1] ) ) {
+			$this->route_data = [
+				'type'    => 'user',
+				'user_id' => absint( $parts[1] ),
+			];
+			return $this->route_data;
+		}
 
 		$forum = $this->repository->get_forum_by_slug( sanitize_title( $parts[0] ) );
 		if ( ! $forum ) {
@@ -138,6 +145,11 @@ class Gravity_Ops_Forum_SEO {
 			$title       = is_user_logged_in() ? 'My Profile' : 'Login';
 			$description = 'Log in or manage your forum profile.';
 			$canonical   = $addon->get_forum_url( 'profile' );
+		} elseif ( 'user' === $route['type'] ) {
+			$name        = $addon->get_user_display_name( $route['user_id'] );
+			$title       = $name . ' - Forum Profile';
+			$description = 'Forum topics and replies by ' . $name . '.';
+			$canonical   = $addon->get_public_profile_url( $route['user_id'] );
 		} elseif ( 'index' === $route['type'] ) {
 			$title       = $addon->get_plugin_setting( 'forum_title' ) ?: 'Forum Hub';
 			$description = $addon->get_plugin_setting( 'hub_description' ) ?: 'Browse the latest conversations in ' . $title . '.';
@@ -228,11 +240,28 @@ class Gravity_Ops_Forum_SEO {
 			return ! empty( $this->get_public_forums() );
 		}
 
+		if ( 'user' === $route['type'] ) {
+			return $this->has_public_posts( $route['user_id'] );
+		}
+
 		if ( empty( $route['forum'] ) || ! $this->is_forum_public( $route['forum'] ) ) {
 			return false;
 		}
 
 		return 'topic' !== $route['type'] || ! empty( $route['topic'] );
+	}
+
+	/**
+	 * Whether a member has topics or replies in forums anonymous visitors can view.
+	 *
+	 * @param int $user_id The user ID.
+	 * @return bool
+	 */
+	protected function has_public_posts( $user_id ) {
+		$addon  = Gravity_Ops_Forum_Addon::get_instance();
+		$counts = $addon->count_public_profile_posts( $user_id, array_map( 'intval', wp_list_pluck( $this->get_public_forums(), 'id' ) ) );
+
+		return $counts['topics'] + $counts['replies'] > 0;
 	}
 
 	/**
@@ -403,11 +432,13 @@ class Gravity_Ops_Forum_SEO {
 			return;
 		}
 
-		$addon  = Gravity_Ops_Forum_Addon::get_instance();
-		$topic  = $route['topic'];
-		$title  = $addon->get_topic_title( $topic );
-		$seo    = $this->get_seo_data( $route );
-		$schema = [
+		$addon      = Gravity_Ops_Forum_Addon::get_instance();
+		$topic      = $route['topic'];
+		$title      = $addon->get_topic_title( $topic );
+		$seo        = $this->get_seo_data( $route );
+		$author_id  = (int) ( $topic['created_by'] ?? 0 );
+		$author_url = $addon->get_public_profile_url( $author_id );
+		$schema     = [
 			'@context'         => 'https://schema.org',
 			'@type'            => 'DiscussionForumPosting',
 			'headline'         => $title,
@@ -419,9 +450,12 @@ class Gravity_Ops_Forum_SEO {
 			],
 			'author'           => [
 				'@type' => 'Person',
-				'name'  => $addon->get_user_display_name( (int) ( $topic['created_by'] ?? 0 ) ),
+				'name'  => $addon->get_user_display_name( $author_id ),
 			],
 		];
+		if ( '' !== $author_url ) {
+			$schema['author']['url'] = $author_url;
+		}
 
 		if ( ! empty( $topic['date_created'] ) ) {
 			$schema['datePublished'] = mysql2date( DATE_W3C, $topic['date_created'], false );
@@ -462,7 +496,7 @@ class Gravity_Ops_Forum_SEO {
 	}
 
 	/**
-	 * Get public forum and topic URLs for the sitemap.
+	 * Get public forum, topic, and member profile URLs for the sitemap.
 	 *
 	 * @return array
 	 */
@@ -473,6 +507,7 @@ class Gravity_Ops_Forum_SEO {
 
 		$this->sitemap_entries = [];
 		$addon                 = Gravity_Ops_Forum_Addon::get_instance();
+		$authors               = [];
 		foreach ( $this->get_public_forums() as $forum ) {
 			$this->sitemap_entries[] = [
 				'loc'     => $addon->get_forum_url( 'forum', [ 'forum_slug' => $forum['slug'] ] ),
@@ -493,7 +528,11 @@ class Gravity_Ops_Forum_SEO {
 				]
 			);
 			foreach ( $topics as $topic ) {
-				$modified                = $topic['date_updated'] ?? ( $topic['date_created'] ?? '' );
+				$modified  = $topic['date_updated'] ?? ( $topic['date_created'] ?? '' );
+				$author_id = (int) ( $topic['created_by'] ?? 0 );
+				if ( $author_id && ( ! isset( $authors[ $author_id ] ) || $modified > $authors[ $author_id ] ) ) {
+					$authors[ $author_id ] = $modified;
+				}
 				$this->sitemap_entries[] = [
 					'loc'     => $addon->get_forum_url(
 						'topic',
@@ -506,6 +545,20 @@ class Gravity_Ops_Forum_SEO {
 					'mod'     => $modified ? mysql2date( 'Y-m-d', $modified, false ) : gmdate( 'Y-m-d' ),
 				];
 			}
+		}
+
+		// Profiles of members who started a public topic. Reply-only members are found through author links.
+		foreach ( $authors as $author_id => $modified ) {
+			$url = $addon->get_public_profile_url( $author_id );
+			if ( '' === $url ) {
+				continue;
+			}
+
+			$this->sitemap_entries[] = [
+				'loc'     => $url,
+				'lastmod' => $modified ? mysql2date( DATE_W3C, $modified, false ) : gmdate( DATE_W3C ),
+				'mod'     => $modified ? mysql2date( 'Y-m-d', $modified, false ) : gmdate( 'Y-m-d' ),
+			];
 		}
 
 		return $this->sitemap_entries;

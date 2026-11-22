@@ -83,6 +83,64 @@ class ReviewPrompter {
 		}
 
 		$this->handle_review_action();
+		$this->handle_review_redirect();
+	}
+
+	/**
+	 * Returns the current page when it is the GravityOps dashboard or a suite plugin page.
+	 *
+	 * Prompts appear only there, never across the rest of the dashboard.
+	 *
+	 * @return string The page slug, or an empty string on any other screen.
+	 */
+	private static function suite_page() {
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return '' !== $page && ( SuiteMenu::MENU_SLUG === $page || SuiteCore::instance()->shell()->has_page( $page ) ) ? $page : '';
+	}
+
+	/**
+	 * Sends the administrator to the review page after they click the prompt's link.
+	 *
+	 * The review address is requested from the review service only here, when the administrator
+	 * asks for it, never while the prompt is being shown.
+	 *
+	 * @return void
+	 */
+	private function handle_review_redirect() {
+		$key = $this->prefix . 'review_redirect';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only detects the request; the nonce is verified below.
+		if ( ! isset( $_GET[ $key ] ) || ! is_array( $this->review_url_or_params ) || headers_sent() ) {
+			return;
+		}
+
+		$nonce = isset( $_GET[ $key . '_nonce' ] ) ? sanitize_text_field( wp_unslash( $_GET[ $key . '_nonce' ] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, $key ) ) {
+			wp_die( 'This review link has expired. Reload the page and try again.', 'Review link expired', [ 'response' => 403 ] );
+		}
+
+		$url  = $this->get_url();
+		$host = is_string( $url ) && wp_http_validate_url( $url ) ? wp_parse_url( $url, PHP_URL_HOST ) : '';
+		if ( ! is_string( $host ) || '' === $host ) {
+			wp_die(
+				'The review page could not be opened. Please try again later.',
+				'Review page unavailable',
+				[
+					'response'  => 502,
+					'back_link' => true,
+				]
+			);
+		}
+
+		add_filter(
+			'allowed_redirect_hosts',
+			static function ( $hosts ) use ( $host ) {
+				$hosts   = is_array( $hosts ) ? $hosts : [];
+				$hosts[] = $host;
+				return $hosts;
+			}
+		);
+		wp_safe_redirect( $url );
+		exit;
 	}
 
 	/**
@@ -213,14 +271,23 @@ class ReviewPrompter {
 	 * Renders the actual HTML admin notice.
 	 */
 	public function render_notice() {
-		if ( ! current_user_can( $this->capability() ) ) {
+		$page = self::suite_page();
+		if ( ! current_user_can( $this->capability() ) || '' === $page ) {
 			return;
 		}
 
         if ( is_string( $this->review_url_or_params ) ) {
             $url = $this->review_url_or_params;
         } else {
-            $url = $this->get_url();
+            // Points back to this page; handle_review_redirect() looks up the review page on click.
+            $key = $this->prefix . 'review_redirect';
+            $url = add_query_arg(
+                [
+					$key            => '1',
+					$key . '_nonce' => wp_create_nonce( $key ),
+				],
+                admin_url( 'admin.php?page=' . $page )
+            );
         }
         if ( empty( $url ) ) {
             return;
@@ -233,12 +300,7 @@ class ReviewPrompter {
 
 		$nonce = wp_create_nonce( $nonce_action );
 
-        $current_page   = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        $is_gops_page   = ( 'gravity_ops' === $current_page || SuiteCore::instance()->shell()->has_page( $current_page ) );
-        $notice_classes = 'notice notice-success is-dismissible';
-        if ( $is_gops_page ) {
-            $notice_classes .= ' inline';
-        }
+        $notice_classes = 'notice notice-success is-dismissible inline';
         add_action(
             'admin_notices',
             function () use ( $nonce, $action_field, $nonce_field, $plugin_title, $url, $notice_classes ) {

@@ -29,6 +29,11 @@ For example, if your base slug is `forum` and your forum slug is `general`, the 
 Topic URLs use the topic entry ID as the last segment:
 `your-site.com/forum/general/123`
 
+Public member profiles use the member's WordPress user ID:
+`your-site.com/forum/user/42/`
+
+Because `profile`, `logout`, and `user` are reserved segments, don't give a forum one of those slugs.
+
 ## 3. Troubleshooting Permalink Issues
 
 If you encounter **404 Not Found** errors or if navigation is not working after setting up your forum:
@@ -53,4 +58,6 @@ Pretty forum routes are not WordPress pages, so without this integration every h
 
 If Yoast SEO or Rank Math is active, the same title, description, canonical URL, robots directive, and Open Graph values are passed to that plugin. The plugin suppresses that plugin's schema graph on these routes so the blog graph is not used, and public topics include `DiscussionForumPosting` JSON-LD. Sites without an SEO plugin get a canonical link and meta description directly.
 
-Public forums and topics are added to the Yoast or Rank Math sitemap as `gofrm-sitemap.xml`. Draft, private, and hidden forums, and forums anonymous visitors cannot view, are omitted and marked `noindex`. Shortcode pages keep the WordPress page title. Profile and logout routes are not given forum SEO.
+Public forums and topics are added to the Yoast or Rank Math sitemap as `gofrm-sitemap.xml`. Draft, private, and hidden forums, and forums anonymous visitors cannot view, are omitted and marked `noindex`. Shortcode pages keep the WordPress page title. The private My Profile and logout routes are not given forum SEO.
+
+When **Public Member Profiles** is on, the `DiscussionForumPosting` author includes a `url` that points to the author's public profile, which is what Google Search Console expects. A public profile gets its own title, description, and canonical URL. It is indexed when the member has topics or replies in a forum anonymous visitors can view, and marked `noindex` otherwise. Profiles of members who started a public topic are added to the sitemap; members who have only replied are found through the author links on topics.

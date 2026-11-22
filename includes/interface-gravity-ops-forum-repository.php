@@ -83,7 +83,7 @@ interface Gravity_Ops_Forum_Repository {
 	 * Get topics for a specific user.
 	 *
 	 * @param int   $user_id The user ID.
-	 * @param array $args    Query arguments.
+	 * @param array $args    Query arguments. 'forum_id' (an ID or list of IDs) limits the query to those forums.
 	 * @return array
 	 */
 	public function get_user_topics( $user_id, $args = [] );
@@ -92,7 +92,7 @@ interface Gravity_Ops_Forum_Repository {
 	 * Get posts (replies) for a specific user.
 	 *
 	 * @param int   $user_id The user ID.
-	 * @param array $args    Query arguments.
+	 * @param array $args    Query arguments. 'forum_id' (an ID or list of IDs) limits the query to those forums.
 	 * @return array
 	 */
 	public function get_user_posts( $user_id, $args = [] );
@@ -101,7 +101,7 @@ interface Gravity_Ops_Forum_Repository {
 	 * Count topics for a specific user.
 	 *
 	 * @param int   $user_id The user ID.
-	 * @param array $args    Query arguments.
+	 * @param array $args    Query arguments. 'forum_id' (an ID or list of IDs) limits the query to those forums.
 	 * @return int
 	 */
 	public function count_user_topics( $user_id, $args = [] );
@@ -110,7 +110,7 @@ interface Gravity_Ops_Forum_Repository {
 	 * Count posts (replies) for a specific user.
 	 *
 	 * @param int   $user_id The user ID.
-	 * @param array $args    Query arguments.
+	 * @param array $args    Query arguments. 'forum_id' (an ID or list of IDs) limits the query to those forums.
 	 * @return int
 	 */
 	public function count_user_posts( $user_id, $args = [] );

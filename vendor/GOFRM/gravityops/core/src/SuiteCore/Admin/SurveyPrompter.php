@@ -173,15 +173,13 @@ class SurveyPrompter {
 			return;
 		}
 
+		// Only on the GravityOps dashboard and suite plugin pages, never across the rest of the dashboard.
 		$current_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( 'gravity_ops_survey' === $current_page ) {
+		if ( 'gravity_ops_survey' === $current_page || ( 'gravity_ops' !== $current_page && ! $this->core->shell()->has_page( $current_page ) ) ) {
 			return;
 		}
 
-		$notice_classes = 'notice notice-info is-dismissible gops-feedback-notice gops-survey-notice';
-		if ( 'gravity_ops' === $current_page || $this->core->shell()->has_page( $current_page ) ) {
-			$notice_classes .= ' inline';
-		}
+		$notice_classes = 'notice notice-info is-dismissible inline gops-feedback-notice gops-survey-notice';
 
 		?>
 		<div class="<?= esc_attr( $notice_classes ); ?>"

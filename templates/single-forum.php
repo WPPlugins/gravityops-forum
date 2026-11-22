@@ -235,7 +235,8 @@ if ( empty( $topics ) ) {
                                 </a>
                                 <div class="gofrm-topic-meta">
                                     By <?php 
-        echo esc_html( $addon->get_user_display_name( $topic['created_by'] ) );
+        echo $addon->get_user_profile_link_markup( $topic['created_by'] );
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
         ?>
                                     , <?php 
         echo esc_html( human_time_diff( strtotime( $topic['date_created'] ), time() ) );

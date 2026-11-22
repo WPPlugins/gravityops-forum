@@ -51,7 +51,7 @@ class Gravity_Ops_Forum_Router {
             return false;
         }
         $addon = Gravity_Ops_Forum_Addon::get_instance();
-        return $addon->get_plugin_setting( 'enable_rewrites' ) !== '0' && (in_array( get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'page' ), ['index', 'profile'], true ) || get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'forum' ) || get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ));
+        return $addon->get_plugin_setting( 'enable_rewrites' ) !== '0' && (in_array( get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'page' ), ['index', 'profile', 'user'], true ) || get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'forum' ) || get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ));
     }
 
     /**
@@ -83,6 +83,8 @@ class Gravity_Ops_Forum_Router {
                 $topic = $this->repository->get_topic( $topic_id );
                 $not_found = !$topic || (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' ) !== (int) $forum['id'];
             }
+        } elseif ( 'user' === get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'page' ) ) {
+            $not_found = !$this->public_profile_exists( absint( get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'user' ) ) );
         }
         if ( $not_found ) {
             $wp_query->set_404();
@@ -94,6 +96,23 @@ class Gravity_Ops_Forum_Router {
                 nocache_headers();
             }
         }
+    }
+
+    /**
+     * Whether a member's public profile can be shown to the current visitor.
+     *
+     * Members with no topics or replies the visitor can see get a 404, so the route does not list every account.
+     *
+     * @param int $user_id The user ID.
+     * @return bool
+     */
+    protected function public_profile_exists( $user_id ) {
+        $addon = Gravity_Ops_Forum_Addon::get_instance();
+        if ( '' === $addon->get_public_profile_url( $user_id ) ) {
+            return false;
+        }
+        $counts = $addon->count_public_profile_posts( $user_id, $addon->get_viewable_forum_ids() );
+        return $counts['topics'] + $counts['replies'] > 0;
     }
 
     /**
@@ -119,6 +138,7 @@ class Gravity_Ops_Forum_Router {
         $vars[] = Gravity_Ops_Forum_Addon::PREFIX . 'tag';
         $vars[] = Gravity_Ops_Forum_Addon::PREFIX . 'logout';
         $vars[] = Gravity_Ops_Forum_Addon::PREFIX . 'profile_path';
+        $vars[] = Gravity_Ops_Forum_Addon::PREFIX . 'user';
         return $vars;
     }
 
@@ -135,7 +155,11 @@ class Gravity_Ops_Forum_Router {
         $stored_slug = get_option( Gravity_Ops_Forum_Addon::PREFIX . 'current_forum_slug' );
         $stored_enabled = get_option( Gravity_Ops_Forum_Addon::PREFIX . 'rewrites_enabled' );
         $current_enabled = ( $enable_rewrites ? '1' : '0' );
-        if ( $stored_slug !== $forum_slug || $stored_enabled !== $current_enabled ) {
+        // A route added in an update is missing from the stored rules until they are flushed.
+        $user_pattern = '^' . $forum_slug . '/user/([0-9]+)/?$';
+        $stored_rules = get_option( 'rewrite_rules' );
+        $missing_rule = $enable_rewrites && is_array( $stored_rules ) && !isset( $stored_rules[$user_pattern] );
+        if ( $stored_slug !== $forum_slug || $stored_enabled !== $current_enabled || $missing_rule ) {
             update_option( Gravity_Ops_Forum_Addon::PREFIX . 'current_forum_slug', $forum_slug );
             update_option( Gravity_Ops_Forum_Addon::PREFIX . 'rewrites_enabled', $current_enabled );
             flush_rewrite_rules( false );
@@ -144,6 +168,7 @@ class Gravity_Ops_Forum_Router {
             // Specific patterns should be added first.
             add_rewrite_rule( '^' . $forum_slug . '/profile(?:/(.*))?$', 'index.php?' . Gravity_Ops_Forum_Addon::PREFIX . 'page=profile&' . Gravity_Ops_Forum_Addon::PREFIX . 'profile_path=$matches[1]', 'top' );
             add_rewrite_rule( '^' . $forum_slug . '/logout/?$', 'index.php?' . Gravity_Ops_Forum_Addon::PREFIX . 'logout=1', 'top' );
+            add_rewrite_rule( $user_pattern, 'index.php?' . Gravity_Ops_Forum_Addon::PREFIX . 'page=user&' . Gravity_Ops_Forum_Addon::PREFIX . 'user=$matches[1]', 'top' );
             // Generic patterns should be added last so they are lower priority when using 'top'.
             add_rewrite_rule( '^' . $forum_slug . '/([^/]+)/([^/]+)/?$', 'index.php?' . Gravity_Ops_Forum_Addon::PREFIX . 'forum=$matches[1]&' . Gravity_Ops_Forum_Addon::PREFIX . 'topic=$matches[2]', 'top' );
             add_rewrite_rule( '^' . $forum_slug . '/([^/]+)/?$', 'index.php?' . Gravity_Ops_Forum_Addon::PREFIX . 'forum=$matches[1]', 'top' );
@@ -304,6 +329,15 @@ class Gravity_Ops_Forum_Router {
             $new_template = '';
             if ( !$new_template ) {
                 $new_template = GRAVITYOPS_FORUM_PATH . 'templates/profile.php';
+            }
+            if ( file_exists( $new_template ) ) {
+                return $new_template;
+            }
+        }
+        if ( 'user' === $gofrm_page ) {
+            $new_template = '';
+            if ( !$new_template ) {
+                $new_template = GRAVITYOPS_FORUM_PATH . 'templates/public-profile.php';
             }
             if ( file_exists( $new_template ) ) {
                 return $new_template;

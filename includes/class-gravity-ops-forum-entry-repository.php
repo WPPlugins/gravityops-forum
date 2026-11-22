@@ -270,8 +270,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 		$form_ids = $this->get_form_ids_by_type( 'topic' );
 
 		// Only include topics from valid forums.
-		$forums           = $this->get_forums();
-		$args['forum_id'] = wp_list_pluck( $forums, 'id' );
+		$args['forum_id'] = $this->get_user_query_forum_ids( $args );
 		if ( empty( $args['forum_id'] ) ) {
 			return [];
 		}
@@ -292,8 +291,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 		$form_ids = $this->get_form_ids_by_type( 'reply' );
 
 		// Only include posts from valid forums.
-		$forums           = $this->get_forums();
-		$args['forum_id'] = wp_list_pluck( $forums, 'id' );
+		$args['forum_id'] = $this->get_user_query_forum_ids( $args );
 		if ( empty( $args['forum_id'] ) ) {
 			return [];
 		}
@@ -313,8 +311,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 	public function count_user_topics( $user_id, $args = [] ) {
 		$form_ids = $this->get_form_ids_by_type( 'topic' );
 
-		$forums           = $this->get_forums();
-		$args['forum_id'] = wp_list_pluck( $forums, 'id' );
+		$args['forum_id'] = $this->get_user_query_forum_ids( $args );
 		if ( empty( $args['forum_id'] ) ) {
 			return 0;
 		}
@@ -334,8 +331,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 	public function count_user_posts( $user_id, $args = [] ) {
 		$form_ids = $this->get_form_ids_by_type( 'reply' );
 
-		$forums           = $this->get_forums();
-		$args['forum_id'] = wp_list_pluck( $forums, 'id' );
+		$args['forum_id'] = $this->get_user_query_forum_ids( $args );
 		if ( empty( $args['forum_id'] ) ) {
 			return 0;
 		}
@@ -343,6 +339,23 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 		$args['is_post'] = 1;
 
 		return $this->count_entries( $form_ids, $user_id, $args );
+	}
+
+	/**
+	 * Get the forum IDs a per-user query may read.
+	 *
+	 * A caller-supplied 'forum_id' (an ID or a list of IDs) narrows the valid forums; it never adds to them.
+	 *
+	 * @param array $args Query arguments.
+	 * @return array
+	 */
+	private function get_user_query_forum_ids( $args ) {
+		$forum_ids = wp_list_pluck( $this->get_forums(), 'id' );
+		if ( ! isset( $args['forum_id'] ) ) {
+			return $forum_ids;
+		}
+
+		return array_values( array_intersect( $forum_ids, array_map( 'strval', (array) $args['forum_id'] ) ) );
 	}
 
 	/**

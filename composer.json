@@ -8,7 +8,7 @@
     }
   },
   "require": {
-    "gravityops/core": "2.2.1@stable",
+    "gravityops/core": "2.2.2@stable",
     "freemius/wordpress-sdk": "2.13.5"
   },
   "minimum-stability": "stable",

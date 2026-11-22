@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -53,8 +53,8 @@ GravityOps Forum requires Gravity Forms. It does not use bbPress, wpForo or Budd
 * **Access control:** create, edit, and delete access sets with view, post, reply, edit own, and moderate permissions, map them to WordPress roles (including logged-out visitors), and assign them to forums. A forum can require a higher access set to start topics than to read or reply. Access sets and role mappings are also available as WordPress abilities for the REST API and AI assistants.
 * **Front-end accounts:** login, registration, and profile editing through Gravity Forms forms you map.
 * **Moderation:** moderators can lock, sticky, edit, and delete topics and edit or delete replies from the front end. Authors with "edit own" can edit and delete their own posts and lock their own topics. Deleted posts go to the Gravity Forms trash, and trashed or spam entries are hidden from the forum.
-* **Display:** `[gofrm_index]`, `[gofrm_forum]`, `[gofrm_topic]`, and `[gofrm_profile]` shortcodes, optional pretty URLs under a base slug you choose, optional avatars, and Forum index, Profile, and Logout menu links.
-* **SEO:** forum pages get their own titles, descriptions, and canonical URLs; missing or inaccessible content returns a 404; public forums and topics are added to Yoast SEO and Rank Math sitemaps; profile pages are kept out of search results.
+* **Display:** `[gofrm_index]`, `[gofrm_forum]`, `[gofrm_topic]`, and `[gofrm_profile]` shortcodes, optional pretty URLs under a base slug you choose, public member profiles that list each member's topics and replies, optional avatars, and Forum index, Profile, and Logout menu links.
+* **SEO:** forum pages get their own titles, descriptions, and canonical URLs; missing or inaccessible content returns a 404; public forums, topics, and member profiles are added to Yoast SEO and Rank Math sitemaps; topic structured data links each author to their public profile; the private My Profile page is kept out of search results.
 * **Import from bbPress or wpForo:** preview, then import forums, topics, and replies from bbPress on this site, a WordPress export (WXR) file, or any wpForo board on this site. Dates, authors, tags, sticky topics, and closed topics are kept, wpForo attachment links are carried over, nothing is emailed during the import, and running it again skips anything already imported. On Premium, choose the user for each source author. Also available as WordPress abilities for the REST API and AI assistants.
 * **Styling:** the stylesheet uses `gofrm-` classes and CSS custom properties (such as `--gofrm-primary`) you can override from your theme.
 * **Nested forums (Premium):** create sub-forums under a parent forum.
@@ -63,7 +63,7 @@ GravityOps Forum requires Gravity Forms. It does not use bbPress, wpForo or Budd
 * **Private audiences (Premium):** give an access set audience keys to make forums private to one client, course, or group, and mark staff moderator sets "Applies to all forums" so they reach every private forum. The `gofrm/create-private-forum` ability creates the role, access set, and private forum in one step.
 * **Following and notifications (Premium):** members follow forums and topics, new topic authors follow their topic automatically, and Gravity Forms notifications can be sent on new topics and replies using forum merge tags.
 * **Gravity Flow (Premium):** a "Create Forum Entity" workflow step, so a post can be approved before it appears.
-* **Template overrides (Premium):** copy `archive-forum.php`, `single-forum.php`, `single-topic.php`, or `profile.php` into a `gravityops-forum` folder in your theme to change the markup.
+* **Template overrides (Premium):** copy `archive-forum.php`, `single-forum.php`, `single-topic.php`, `profile.php`, or `public-profile.php` into a `gravityops-forum` folder in your theme to change the markup.
 
 == Installation ==
 1. Install and activate Gravity Forms and GravityOps Forum.
@@ -125,6 +125,12 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.1 | Nov 22, 2026 =
+- Members now have public profile pages listing their recent topics and replies, and author names on forum and topic pages link to them. Only posts the visitor is allowed to see are shown, and members with nothing visible have no profile page. Turn this off with the new Public Member Profiles setting.
+- Topic structured data now includes a link to the author's profile, which clears Google Search Console's missing "url" warning for forum authors. Public profiles get their own search titles and are added to Yoast SEO and Rank Math sitemaps.
+- Developers: added a filter for a member's profile link and an action for adding sections to the public profile. Premium themes can override the public profile template.
+- Updated the GravityOps shared library: feedback prompts now appear only on GravityOps pages, and the GravityOps product catalog is fetched automatically only with your consent or when you open the GravityOps dashboard.
+
 = 1.3.0 | Nov 19, 2026 =
 - New importer: bring forums, topics, replies and tags over from bbPress, wpForo or a bbPress export file, keeping dates, sticky and closed topics, guest posts and posts awaiting approval. Imports run in batches you can pause, resume or cancel, and running one again skips content already imported. Available in the free version.
 - Pro: choose which existing user each imported author's posts are credited to.
@@ -161,7 +167,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Pretty forum pages now have their own titles, descriptions, and canonical URLs. Yoast SEO and Rank Math receive the same metadata, and public forums and topics are included in their sitemaps. Draft, private, hidden, and anonymous-blocked forums stay out and are not indexed.
 - Appearance menus can add Forum index, Profile, and Logout links. Logout returns to the forum hub and shows a confirmation.
 - Updated how the Freemius SDK is packaged. The SDK version is unchanged.
-
-= 1.1.3 | Oct 25, 2026 =
-- Improved additional-field display across older and newer Gravity Forms versions.
-- Updated the GravityOps shared library with clearer premium update requirements, more consistent dashboard navigation and review prompts, corrected Code Snippet Manager links, and more reliable admin table display.

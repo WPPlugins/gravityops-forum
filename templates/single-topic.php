@@ -250,7 +250,8 @@ echo wp_kses_post( $addon->get_user_avatar_markup( $topic['created_by'] ) );
 	                </div>
 	                <div class="gofrm-author-name">
 	                    <?php 
-echo esc_html( $addon->get_user_display_name( $topic['created_by'] ) );
+echo $addon->get_user_profile_link_markup( $topic['created_by'] );
+// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
 ?>
 	                </div>
 	            </div>
@@ -320,7 +321,8 @@ if ( !empty( $forum_posts ) ) {
 	                            </div>
 	                            <div class="gofrm-author-name">
 	                                <?php 
-        echo esc_html( $addon->get_user_display_name( $forum_post['created_by'] ) );
+        echo $addon->get_user_profile_link_markup( $forum_post['created_by'] );
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
         ?>
 	                            </div>
 	                        </div>

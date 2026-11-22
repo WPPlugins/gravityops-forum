@@ -13,6 +13,7 @@ $forum_slug         = $addon->get_plugin_setting( 'forum_slug' ) ?: 'forum';
 $forum_title        = $addon->get_plugin_setting( 'forum_title' ) ?: 'Forum Hub';
 $hub_description    = $addon->get_plugin_setting( 'hub_description' );
 $show_avatars       = $addon->get_plugin_setting( 'show_avatars' ) !== '0';
+$public_profiles    = $addon->get_plugin_setting( 'public_profiles' ) !== '0';
 $enable_rewrites    = $addon->get_plugin_setting( 'enable_rewrites' ) !== '0';
 $strict_pretty_urls = $addon->get_plugin_setting( 'strict_pretty_urls' ) === '1';
 
@@ -59,6 +60,14 @@ $mapping_fields = [
                 <strong>Show User Avatars</strong>
             </label>
             <p class="description">Enable to display Gravatars for forum participants.</p>
+        </div>
+
+        <div style="margin-bottom:20px;">
+            <label>
+                <input type="checkbox" id="gofrm_public_profiles" name="public_profiles" value="1" <?php checked( $public_profiles ); ?> />
+                <strong>Public Member Profiles</strong>
+            </label>
+            <p class="description">Give each member a public profile at <code>/<?= esc_html( $forum_slug ); ?>/user/{id}/</code> that lists their topics and replies, and link author names to it. A profile only exists for members with posts the visitor can see. Needs Custom Rewrite Rules.</p>
         </div>
 
         <div style="margin-bottom:20px;">

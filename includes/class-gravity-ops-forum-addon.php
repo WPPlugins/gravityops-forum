@@ -481,6 +481,92 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     }
 
     /**
+     * Get the URL of a member's public forum profile.
+     *
+     * Public profiles need custom rewrite rules. The URL is empty when they are off, when
+     * the Public Profiles setting is disabled, or when the user does not exist.
+     *
+     * @param int $user_id The user ID.
+     * @return string
+     */
+    public function get_public_profile_url( $user_id ) {
+        $user_id = absint( $user_id );
+        $url = '';
+        if ( $user_id && $this->get_plugin_setting( 'enable_rewrites' ) !== '0' && $this->get_plugin_setting( 'public_profiles' ) !== '0' && get_userdata( $user_id ) ) {
+            $base_slug = ( $this->get_plugin_setting( 'forum_slug' ) ?: 'forum' );
+            $url = home_url( '/' . $base_slug . '/user/' . $user_id );
+        }
+        /**
+         * Filter the URL of a member's public forum profile.
+         *
+         * Return an empty string to leave a member without a linked profile.
+         *
+         * @param string $url     The profile URL, or an empty string.
+         * @param int    $user_id The user ID.
+         */
+        $url = apply_filters( 'gofrm_public_profile_url', $url, $user_id );
+        return ( is_string( $url ) ? $url : '' );
+    }
+
+    /**
+     * Get a member's escaped display name, linked to their public profile when they have one.
+     *
+     * @param int $user_id The user ID.
+     * @return string
+     */
+    public function get_user_profile_link_markup( $user_id ) {
+        $name = esc_html( $this->get_user_display_name( $user_id ) );
+        $url = $this->get_public_profile_url( $user_id );
+        return ( '' === $url ? $name : '<a href="' . esc_url( $url ) . '" class="gofrm-author-link">' . $name . '</a>' );
+    }
+
+    /**
+     * Get the IDs of the forums a viewer can read.
+     *
+     * A public profile lists only activity in these forums.
+     *
+     * @param WP_User|null $viewer Optional. The viewer. Defaults to the current user.
+     * @return int[]
+     */
+    public function get_viewable_forum_ids( $viewer = null ) {
+        $forum_ids = [];
+        foreach ( gravityops_forum()->get_repository()->get_forums() as $forum ) {
+            if ( gravityops_forum_can( 'view', (int) $forum['id'], $viewer ) ) {
+                $forum_ids[] = (int) $forum['id'];
+            }
+        }
+        return $forum_ids;
+    }
+
+    /**
+     * Count a member's topics and replies in the given forums.
+     *
+     * @param int   $user_id   The user ID.
+     * @param int[] $forum_ids The forums to count in.
+     * @return array {
+     *     @type int $topics  Topics started.
+     *     @type int $replies Replies posted.
+     * }
+     */
+    public function count_public_profile_posts( $user_id, $forum_ids ) {
+        $counts = [
+            'topics'  => 0,
+            'replies' => 0,
+        ];
+        if ( !$user_id || empty( $forum_ids ) ) {
+            return $counts;
+        }
+        $repository = gravityops_forum()->get_repository();
+        $counts['topics'] = $repository->count_user_topics( $user_id, [
+            'forum_id' => $forum_ids,
+        ] );
+        $counts['replies'] = $repository->count_user_posts( $user_id, [
+            'forum_id' => $forum_ids,
+        ] );
+        return $counts;
+    }
+
+    /**
      * Format forum post content while preserving rich-text block markup.
      *
      * The gofrm_format_post_body filter can replace the formatted HTML. Its
@@ -2159,6 +2245,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $forum_title = sanitize_text_field( wp_unslash( $_POST['forum_title'] ?? 'Forum Hub' ) );
         $hub_description = sanitize_textarea_field( wp_unslash( $_POST['hub_description'] ?? '' ) );
         $show_avatars = ( isset( $_POST['show_avatars'] ) ? '1' : '0' );
+        $public_profiles = ( isset( $_POST['public_profiles'] ) ? '1' : '0' );
         $settings = [
             'forum_slug'            => $forum_slug,
             'enable_rewrites'       => $enable_rewrites,
@@ -2170,6 +2257,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             'forum_title'           => $forum_title,
             'hub_description'       => $hub_description,
             'show_avatars'          => $show_avatars,
+            'public_profiles'       => $public_profiles,
         ];
         $this->update_plugin_settings( $settings );
         wp_safe_redirect( add_query_arg( [

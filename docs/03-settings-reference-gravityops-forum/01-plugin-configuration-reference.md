@@ -43,7 +43,33 @@ Important caveat:
 
 ---
 
-## 4. Custom Rewrite Rules
+## 4. Public Member Profiles
+
+-   **Public Member Profiles**: Gives each member a public profile page at `/{forum-slug}/user/{user-id}/`.
+-   **Default**: Enabled.
+-   **Requires**: Custom Rewrite Rules. In shortcode mode there are no public profiles.
+
+What a public profile shows:
+
+-   The member's display name and avatar (the avatar follows **Show User Avatars** and the member's own avatar choice). The login name is never shown.
+-   Topic and reply counts and the 10 most recent topics and replies, counted only in forums the visitor can view.
+
+Who gets one:
+
+-   A profile only exists for a member with at least one topic or reply the visitor can see. Anyone else gets a 404, so the route cannot be used to list every account on the site.
+-   Author names on forum and topic pages link to the profile.
+
+When the setting is disabled, author names are plain text, every `/user/` URL returns a 404, and topic structured data has no author `url`.
+
+### Developer notes
+
+-   `gofrm_public_profile_url` filters a member's profile URL. Return an empty string to leave that member without a linked profile.
+-   `gofrm_public_profile_sections` fires after the default sections of a public profile, with the member's `WP_User` and the IDs of the forums the visitor can view.
+-   Premium themes can override the page by copying `templates/public-profile.php` to `gravityops-forum/public-profile.php`.
+
+---
+
+## 5. Custom Rewrite Rules
 
 -   **Enable Custom Rewrite Rules**: A checkbox that toggles how the forum is routed and displayed.
 -   **Enabled (Default)**:
@@ -55,14 +81,14 @@ Important caveat:
 
 ---
 
-## 5. Strict Pretty URLs
+## 6. Strict Pretty URLs
 
 -   **Strict Pretty URLs**: Only applicable when **Custom Rewrite Rules** are enabled.
 -   **Purpose**: Ensures all forum links strictly use the centralized URL structure. If you have placed forum shortcodes on separate WordPress pages for custom layouts, this setting prevents the plugin from navigating users to those pages, keeping them within the main forum structure.
 
 ---
 
-## 6. Advanced Page Mapping (Overrides)
+## 7. Advanced Page Mapping (Overrides)
 
 By default, GravityOps Forum automatically discovers the WordPress pages where you've placed its shortcodes. This section allows you to manually specify or override those locations.
 
@@ -75,7 +101,7 @@ If any of these are left as **"Auto-Discover"**, the plugin will continue to loo
 
 ---
 
-## 7. User Profile Settings
+## 8. User Profile Settings
 
 In addition to the global plugin configuration, users have access to their own "Forum Settings" on their profile page (e.g., `/forum/profile/`).
 
