@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInit758ee473ee19d26f7cea4eef4cbf7984
+class ComposerStaticInit218ffa328154ae67116346cad6d3e49c
 {
     public static $files = array (
         'aaf8029d4c24a163ec29888953a8eb3b' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -117,6 +117,7 @@ class ComposerStaticInit758ee473ee19d26f7cea4eef4cbf7984
         'GOFRM\\League\\CommonMark\\Delimiter\\Processor\\DelimiterProcessorCollection' => __DIR__ . '/..' . '/league/commonmark/src/Delimiter/Processor/DelimiterProcessorCollection.php',
         'GOFRM\\League\\CommonMark\\Delimiter\\Processor\\DelimiterProcessorCollectionInterface' => __DIR__ . '/..' . '/league/commonmark/src/Delimiter/Processor/DelimiterProcessorCollectionInterface.php',
         'GOFRM\\League\\CommonMark\\Delimiter\\Processor\\DelimiterProcessorInterface' => __DIR__ . '/..' . '/league/commonmark/src/Delimiter/Processor/DelimiterProcessorInterface.php',
+        'GOFRM\\League\\CommonMark\\Delimiter\\Processor\\NonWrappingDelimiterProcessorInterface' => __DIR__ . '/..' . '/league/commonmark/src/Delimiter/Processor/NonWrappingDelimiterProcessorInterface.php',
         'GOFRM\\League\\CommonMark\\Delimiter\\Processor\\StaggeredDelimiterProcessor' => __DIR__ . '/..' . '/league/commonmark/src/Delimiter/Processor/StaggeredDelimiterProcessor.php',
         'GOFRM\\League\\CommonMark\\Environment\\Environment' => __DIR__ . '/..' . '/league/commonmark/src/Environment/Environment.php',
         'GOFRM\\League\\CommonMark\\Environment\\EnvironmentAwareInterface' => __DIR__ . '/..' . '/league/commonmark/src/Environment/EnvironmentAwareInterface.php',
@@ -281,6 +282,7 @@ class ComposerStaticInit758ee473ee19d26f7cea4eef4cbf7984
         'GOFRM\\League\\CommonMark\\Extension\\NormalizeHeadings\\NormalizeHeadingsProcessor' => __DIR__ . '/..' . '/league/commonmark/src/Extension/NormalizeHeadings/NormalizeHeadingsProcessor.php',
         'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\DashParser' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/DashParser.php',
         'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\EllipsesParser' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/EllipsesParser.php',
+        'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\EscapedEllipsesParser' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/EscapedEllipsesParser.php',
         'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\Quote' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/Quote.php',
         'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\QuoteParser' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/QuoteParser.php',
         'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\QuoteProcessor' => __DIR__ . '/..' . '/league/commonmark/src/Extension/SmartPunct/QuoteProcessor.php',
@@ -528,9 +530,9 @@ class ComposerStaticInit758ee473ee19d26f7cea4eef4cbf7984
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit758ee473ee19d26f7cea4eef4cbf7984::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit758ee473ee19d26f7cea4eef4cbf7984::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit758ee473ee19d26f7cea4eef4cbf7984::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit218ffa328154ae67116346cad6d3e49c::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit218ffa328154ae67116346cad6d3e49c::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit218ffa328154ae67116346cad6d3e49c::$classMap;
 
         }, null, ClassLoader::class);
     }

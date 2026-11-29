@@ -455,12 +455,13 @@ class AdminShell {
      * @return void
      */
     public function process_feed_toggle( $action_prefix, $return_url, $feed_slugs = [], $capability = '' ) {
-        if ( empty( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) || 'POST' !== ( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ?? '' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+        if ( 'post' !== $method ) {
             wp_safe_redirect( admin_url( $return_url ) );
             exit;
         }
 
-        $fid             = isset( $_POST['feed_id'] ) ? (int) $_POST['feed_id'] : 0; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+        $fid             = isset( $_POST['feed_id'] ) ? absint( wp_unslash( $_POST['feed_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified below with wp_verify_nonce() before anything changes.
         $post_return_url = isset( $_POST['return_url'] ) ? sanitize_text_field( wp_unslash( $_POST['return_url'] ) ) : '';
         if ( ! empty( $post_return_url ) ) {
             $return_url = $post_return_url;
@@ -974,13 +975,14 @@ class AdminShell {
             $is_shell_page = true;
         }
 
-        // Optionally style Freemius pages in-place.
+        // Optionally style Freemius pages in-place, but only those belonging to a registered plugin.
+        // Every Freemius-powered plugin uses the same page suffixes, so the suffix alone is not ours.
         $style_freemius = $this->core->config()->style_freemius_screens();
-        $is_freemius    = false;
+        $freemius_slug  = '';
         if ( $style_freemius && ! $is_shell_page && ! empty( $page ) ) {
-            // Match our standardized Freemius pages by hyphenated suffix to reduce false positives.
-            $is_freemius = ( false !== strpos( $page, '-account' ) ) || ( false !== strpos( $page, '-pricing' ) ) || ( false !== strpos( $page, '-affiliation' ) );
+            $freemius_slug = $this->get_freemius_page_owner( $page );
         }
+        $is_freemius = '' !== $freemius_slug;
 
         $is_gf_page = ( 0 === strpos( $page, 'gf_' ) ) || ( false !== strpos( (string) $hook, 'forms_page_gf' ) );
 
@@ -996,25 +998,7 @@ class AdminShell {
         $current_slug = '';
 
         if ( $is_freemius ) {
-            foreach ( $this->pages as $slug => $args ) {
-                $fs_slug = $args['freemius_slug'] ?? $slug;
-
-                $normalized_page = str_replace( '_', '-', $page );
-                $bases           = [
-					str_replace( '_', '-', strtolower( $fs_slug ) ),
-					str_replace( '_', '-', strtolower( $slug ) ),
-                ];
-
-                $suffixes      = [ '-account', '-pricing', '-affiliation' ];
-                $valid_targets = array_merge(
-                        ...array_map( fn( $b ) => array_map( fn( $s ) => $b . $s, $suffixes ), $bases )
-                );
-
-                if ( in_array( $normalized_page, $valid_targets, true ) ) {
-                    $current_slug = $slug;
-                    break;
-                }
-            }
+            $current_slug = $freemius_slug;
         } elseif ( $is_shell_page && isset( $this->pages[ $page ] ) ) {
             $current_slug = $page;
         }
@@ -1042,6 +1026,36 @@ class AdminShell {
         if ( $config && wp_script_is( 'gravityops-admin', 'registered' ) ) {
             wp_localize_script( 'gravityops-admin', 'gops_admin_config', $config );
         }
+    }
+
+    /**
+     * Find the registered shell page whose Freemius account, pricing or affiliation page is being viewed.
+     *
+     * @param string $page Current admin page slug.
+     *
+     * @return string The owning shell page slug, or an empty string when the page is not one of ours.
+     */
+    private function get_freemius_page_owner( $page ) {
+        $normalized_page = str_replace( '_', '-', $page );
+        $suffixes        = [ '-account', '-pricing', '-affiliation' ];
+
+        foreach ( $this->pages as $slug => $args ) {
+            $fs_slug = $args['freemius_slug'] ?? $slug;
+            $bases   = [
+				str_replace( '_', '-', strtolower( $fs_slug ) ),
+				str_replace( '_', '-', strtolower( $slug ) ),
+            ];
+
+            $valid_targets = array_merge(
+                    ...array_map( fn( $b ) => array_map( fn( $s ) => $b . $s, $suffixes ), $bases )
+            );
+
+            if ( in_array( $normalized_page, $valid_targets, true ) ) {
+                return $slug;
+            }
+        }
+
+        return '';
     }
 
     /**

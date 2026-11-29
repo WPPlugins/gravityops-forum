@@ -17,7 +17,6 @@ use GOFRM\League\CommonMark\Parser\Block\BlockStart;
 use GOFRM\League\CommonMark\Parser\Block\BlockStartParserInterface;
 use GOFRM\League\CommonMark\Parser\Cursor;
 use GOFRM\League\CommonMark\Parser\MarkdownParserStateInterface;
-use GOFRM\League\CommonMark\Util\RegexHelper;
 
 final class ThematicBreakStartParser implements BlockStartParserInterface
 {
@@ -27,8 +26,14 @@ final class ThematicBreakStartParser implements BlockStartParserInterface
             return BlockStart::none();
         }
 
-        $match = RegexHelper::matchAt(RegexHelper::REGEX_THEMATIC_BREAK, $cursor->getLine(), $cursor->getNextNonSpacePosition());
-        if ($match === null) {
+        // No regex here: a line of markers can be long enough to hit PCRE's limits
+        $rest   = \ltrim(\substr($cursor->getLine(), $cursor->getBytePosition()), " \t");
+        $marker = $rest[0] ?? '';
+        if ($marker !== '*' && $marker !== '-' && $marker !== '_') {
+            return BlockStart::none();
+        }
+
+        if (\strspn($rest, $marker . " \t") !== \strlen($rest) || \substr_count($rest, $marker) < 3) {
             return BlockStart::none();
         }
 

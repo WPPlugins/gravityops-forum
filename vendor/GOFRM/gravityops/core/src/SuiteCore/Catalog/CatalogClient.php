@@ -5,12 +5,8 @@
 
 namespace GOFRM\GravityOps\Core\SuiteCore\Catalog;
 
-use Freemius;
-use GOFRM\GravityOps\Core\SuiteCore\Admin\SuiteMenu;
 use GOFRM\GravityOps\Core\SuiteCore\Config;
-use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 use InvalidArgumentException;
-use Throwable;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -106,68 +102,85 @@ final class CatalogClient {
 	}
 
 	/**
+	 * Site option that records an administrator's consent to download the catalog.
+	 */
+	public const CONSENT_OPTION = 'gravityops_catalog_consent_v1';
+
+	/**
 	 * Whether this request may contact the catalog service without the administrator asking.
 	 *
-	 * The catalog is fetched automatically only on the GravityOps dashboard, which an administrator
-	 * opens to see the products, or when a suite plugin is a premium build or opted in to Freemius.
-	 * Every other screen uses the last accepted snapshot as stored, and the dashboard's Refresh
-	 * button still fetches on request.
+	 * WordPress.org does not let a free plugin contact its developer's server without explicit
+	 * opt-in. So the catalog is downloaded automatically only after an administrator has chosen to
+	 * load it (the dashboard's Load product catalog button, or any explicit refresh, records that).
+	 * Until then every screen renders the bundled suite overview and nothing is requested.
 	 *
 	 * @return bool
 	 */
 	public function automatic_refresh_allowed(): bool {
-		$allowed = $this->on_dashboard() || $this->premium_or_opted_in();
+		return $this->filter_automatic_refresh( $this->has_consent() );
+	}
 
+	/**
+	 * Whether withdrawing consent stops automatic refreshes.
+	 *
+	 * True unless a gravityops_suite_catalog_automatic_refresh callback enables them on its own.
+	 *
+	 * @return bool
+	 */
+	public function consent_required(): bool {
+		return ! $this->filter_automatic_refresh( false );
+	}
+
+	/**
+	 * Applies the automatic refresh filter.
+	 *
+	 * @param bool $allowed Whether an administrator has consented.
+	 *
+	 * @return bool
+	 */
+	private function filter_automatic_refresh( bool $allowed ): bool {
 		/**
 		 * Filters whether the suite catalog may be fetched without an explicit refresh.
 		 *
-		 * @param bool $allowed Whether this is the GravityOps dashboard, or a suite plugin is premium or opted in.
+		 * @param bool $allowed Whether an administrator has chosen to load the catalog.
 		 */
 		return (bool) apply_filters( 'gravityops_suite_catalog_automatic_refresh', $allowed );
 	}
 
 	/**
-	 * Whether the current admin screen is the GravityOps dashboard.
+	 * Whether an administrator has chosen to load the catalog.
 	 *
 	 * @return bool
 	 */
-	private function on_dashboard(): bool {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen check; nothing is changed.
-		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		return SuiteMenu::MENU_SLUG === $page;
+	public function has_consent(): bool {
+		return (bool) get_site_option( self::CONSENT_OPTION, false );
 	}
 
 	/**
-	 * Whether any GravityOps plugin is a premium build or opted in to Freemius.
+	 * Records that an administrator chose to load the catalog.
 	 *
-	 * Premium builds are not distributed through WordPress.org, so they refresh in the background.
-	 * Only Freemius SDKs that belong to a page registered in the GravityOps admin shell count, so
-	 * another vendor's premium build or opt-in never applies.
-	 *
-	 * @return bool
+	 * @return bool Whether consent is now recorded.
 	 */
-	private function premium_or_opted_in(): bool {
-		$shell = class_exists( SuiteCore::class ) ? SuiteCore::instance()->shell() : null;
-		if ( ! is_object( $shell ) || ! method_exists( $shell, 'freemius_slugs' ) || ! class_exists( Freemius::class ) || ! method_exists( Freemius::class, '_get_all_instances' ) ) {
+	public function grant_consent(): bool {
+		if ( ! $this->authorized() ) {
 			return false;
 		}
-		$slugs = $shell->freemius_slugs();
-		if ( ! $slugs ) {
+		return $this->has_consent() || update_site_option( self::CONSENT_OPTION, time() );
+	}
+
+	/**
+	 * Withdraws consent: stops background refreshes and forgets the downloaded catalog.
+	 *
+	 * @return bool Whether consent is now withdrawn.
+	 */
+	public function revoke_consent(): bool {
+		if ( ! $this->authorized() ) {
 			return false;
 		}
-		try {
-			foreach ( (array) Freemius::_get_all_instances() as $instance ) {
-				if ( ! is_object( $instance ) || ! method_exists( $instance, 'get_slug' ) || ! in_array( str_replace( '_', '-', strtolower( (string) $instance->get_slug() ) ), $slugs, true ) ) {
-					continue;
-				}
-				if ( ( method_exists( $instance, 'is_premium' ) && $instance->is_premium() ) || ( method_exists( $instance, 'is_registered' ) && $instance->is_registered() ) ) {
-					return true;
-				}
-			}
-		} catch ( Throwable $error ) {
-			unset( $error );
-		}
-		return false;
+		delete_site_option( self::CONSENT_OPTION );
+		wp_clear_scheduled_hook( 'gravityops_catalog_refresh' );
+		$this->cache->set( 'snapshot', [] );
+		return ! $this->has_consent();
 	}
 
 	/**
@@ -233,6 +246,10 @@ final class CatalogClient {
 	public function refresh( $manual = false ): CatalogRefreshResult {
 		if ( ! $this->authorized() && ! wp_doing_cron() ) {
 			return new CatalogRefreshResult( false, 'forbidden' );
+		}
+		// Only an explicit refresh may contact the service before the administrator has consented.
+		if ( ! $manual && ! $this->automatic_refresh_allowed() ) {
+			return new CatalogRefreshResult( false, 'consent_required' );
 		}
 		$this->attempted = true;
 		$stored          = $this->stored();

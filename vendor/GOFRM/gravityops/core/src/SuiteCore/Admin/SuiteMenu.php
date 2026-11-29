@@ -177,15 +177,22 @@ class SuiteMenu {
                         <span class="gops-badge">Coming soon</span>
                     <?php elseif ( $is_installed ) : ?>
                         <?php if ( $has_update && current_user_can( 'update_plugins' ) && ! empty( $update_file ) ) : ?>
-                            <?php if ( ! empty( $item['update_requires_license'] ) ) : ?>
+                            <?php if ( ! empty( $item['update_requires_license'] ) && ! empty( $item['update_activation_url'] ) ) : ?>
+                                <span class="gops-update-notice">Activate your license to get updates.</span>
+                                <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['update_activation_url'] ); ?>">Activate License</a>
+                            <?php elseif ( ! empty( $item['update_requires_license'] ) ) : ?>
                                 <span class="gops-update-notice">Upgrade your plan or renew your license to install this update.</span>
                                 <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['update_upgrade_url'] ); ?>">Upgrade to Update</a>
                             <?php elseif ( $has_package ) : ?>
                                 <button class="button button-primary gops-action-button" type="button" data-gops-action="update" data-gops-plugin-file="<?php echo esc_attr( $update_file ); ?>" data-gops-slug="<?php echo esc_attr( $slug ); ?>">Update Now</button>
                             <?php elseif ( ! $is_active && ! empty( $item['premium_file'] ) && $item['premium_file'] === $update_file ) : ?>
                                 <span class="gops-update-notice">Activate to update</span>
+                            <?php else : ?>
+                                <span class="gops-update-notice"><?php echo esc_html( $this->pending_update_notice( $item ) ); ?></span>
                             <?php endif; ?>
                             <button class="gops-link gops-changelog-link" type="button" data-gops-action="changelog" data-gops-plugin-file="<?php echo esc_attr( $changelog_file ); ?>" data-gops-slug="<?php echo esc_attr( $slug ); ?>">See what's new</button>
+                        <?php elseif ( $has_update && ! current_user_can( 'update_plugins' ) ) : ?>
+                            <span class="gops-update-notice">You don't have permission to update plugins. Ask an administrator to install this update.</span>
                         <?php endif; ?>
 
                         <?php if ( current_user_can( 'activate_plugins' ) && ! empty( $toggle_file ) ) : ?>
@@ -364,8 +371,10 @@ class SuiteMenu {
 
         $suite          = $this->core->catalog()->suite();
         $catalog_status = $this->core->catalog()->status();
-        $base_url       = menu_page_url( 'gravity_ops', false );
-        $filters        = [
+        // Nothing is downloaded until an administrator chooses to load the catalog.
+        $needs_consent = ! $items && ! $this->core->catalog()->automatic_refresh_allowed();
+        $base_url      = menu_page_url( 'gravity_ops', false );
+        $filters       = [
             'all'           => 'All',
             'updates'       => 'Updates',
             'active'        => 'Activated',
@@ -374,7 +383,7 @@ class SuiteMenu {
         ];
 
         ?>
-        <div class="wrap gops-admin" data-gops-refresh="1" data-gops-nonce="<?php echo esc_attr( wp_create_nonce( 'gops_admin' ) ); ?>" data-gops-ajax="<?php echo esc_attr( admin_url( 'admin-ajax.php' ) ); ?>">
+        <div class="wrap gops-admin" data-gops-refresh="<?php echo $needs_consent ? '0' : '1'; ?>" data-gops-nonce="<?php echo esc_attr( wp_create_nonce( 'gops_admin' ) ); ?>" data-gops-ajax="<?php echo esc_attr( admin_url( 'admin-ajax.php' ) ); ?>">
             <div class="gops-header-wrapper">
                 <img class="gops-header-icon" src="<?php echo esc_url( $this->get_icon() ); ?>" alt="" width="80" height="80" />
                 <header class="gops-header">
@@ -394,6 +403,11 @@ class SuiteMenu {
                 <div class="gops-header-loader" style="display:none;"><span class="gops-spinner"></span> Checking for updates...</div>
             </div>
             <div class="gops-notices" aria-live="polite"></div>
+            <?php if ( $needs_consent ) : ?>
+                <?php $this->render_catalog_consent( (string) ( $catalog_status['host'] ?? '' ) ); ?>
+        </div>
+                <?php return; ?>
+            <?php endif; ?>
             <?php if ( 'fresh' !== $catalog_status['state'] && ( current_user_can( 'manage_options' ) || current_user_can( 'activate_plugins' ) || current_user_can( 'update_plugins' ) ) ) : ?>
                 <div class="notice notice-warning is-dismissible" data-gops-catalog-notice>
                     <p><?php echo 'absent' === $catalog_status['state'] ? 'The product catalog is unavailable. Your plugin settings remain available.' : 'Showing the last available product catalog.'; ?>
@@ -450,6 +464,9 @@ class SuiteMenu {
                     </section>
                 <?php endforeach; ?>
             </div>
+            <?php if ( $this->core->catalog()->has_consent() && $this->core->catalog()->consent_required() && ( current_user_can( 'manage_options' ) || current_user_can( 'activate_plugins' ) || current_user_can( 'update_plugins' ) ) ) : ?>
+                <p class="gops-catalog-consent"><button class="button-link" type="button" data-gops-action="revoke-catalog">Stop loading the product catalog</button></p>
+            <?php endif; ?>
             <div class="gops-modal" id="gops-changelog-modal" aria-hidden="true" style="display:none;">
                 <div class="gops-modal__backdrop" data-gops-modal-close></div>
                 <div class="gops-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="gops-changelog-title">
@@ -509,6 +526,7 @@ class SuiteMenu {
 
             $items[ $key ]['update_requires_license'] = '' !== $upgrade_url;
             $items[ $key ]['update_upgrade_url']      = $upgrade_url;
+            $items[ $key ]['update_activation_url']   = '' !== $upgrade_url ? $this->get_update_activation_url( $items[ $key ]['update_file'] ?? '' ) : '';
             if ( '' !== $upgrade_url ) {
                 $items[ $key ]['has_package'] = false;
             }
@@ -566,6 +584,75 @@ class SuiteMenu {
     }
 
     /**
+     * Return the license activation URL when a premium plugin without a valid license was never activated on this site.
+     *
+     * Only meaningful after get_update_upgrade_url() found a license restriction.
+     *
+     * @param string $plugin_file Plugin file being updated.
+     * @return string Activation URL, or an empty string when the site is registered or the SDK cannot tell.
+     */
+    private function get_update_activation_url( $plugin_file ): string {
+        if ( empty( $plugin_file ) ) {
+            return '';
+        }
+
+        $fs = ( new FreemiusUpdateProvider() )->instance( $plugin_file, get_plugins() );
+        if ( ! is_object( $fs ) || ! method_exists( $fs, 'is_registered' ) || ! method_exists( $fs, 'get_activation_url' ) ) {
+            return '';
+        }
+
+        try {
+            if ( $fs->is_registered() ) {
+                return '';
+            }
+            $activation_url = $fs->get_activation_url();
+            return is_string( $activation_url ) ? $activation_url : '';
+        } catch ( Throwable $error ) {
+            unset( $error );
+            return '';
+        }
+    }
+
+    /**
+     * Explain why a known update has no package to install yet.
+     *
+     * @param array $item Hydrated catalog item.
+     * @return string
+     */
+    private function pending_update_notice( array $item ): string {
+        // Suite plugins update from WordPress.org or Freemius; there is no self-hosted provider.
+        if ( 'wordpress-org' === ( $item['update_provider'] ?? '' ) ) {
+            return "WordPress.org hasn't released this update yet. Check again later.";
+        }
+
+        return "Freemius hasn't released this update yet. Check again later.";
+    }
+
+    /**
+     * Renders the bundled suite overview shown until an administrator chooses to load the catalog.
+     *
+     * @param string $host Catalog service host, from the locally configured endpoint.
+     *
+     * @return void
+     */
+    private function render_catalog_consent( $host ) {
+        $can_load = current_user_can( 'manage_options' ) || current_user_can( 'activate_plugins' ) || current_user_can( 'update_plugins' );
+        $source   = '' !== $host ? $host : 'BrightLeaf Digital';
+        ?>
+        <section class="gops-content">
+            <div class="gops-card">
+                <h2>The GravityOps suite</h2>
+                <p>GravityOps is a family of add-ons by BrightLeaf Digital that extend Gravity Forms and GravityView: AI feeds, scheduling and recurring submissions, email and messaging, search, charts, Kanban boards, workflow steps, integrations and more. Each plugin's settings live under this GravityOps menu.</p>
+                <p>Load the product catalog to see GravityOps plugins, updates, news and offers, and to install or activate plugins from this page. Loading it downloads the catalog, its content and product icons from <?= esc_html( $source ); ?>. No personal data or site content is sent; like any web request, it reveals your server's IP address. Once loaded, the catalog is kept up to date in the background.</p>
+                <?php if ( $can_load ) : ?>
+                    <p><button class="button button-primary" type="button" data-gops-action="load-catalog">Load product catalog</button></p>
+                <?php endif; ?>
+            </div>
+        </section>
+        <?php
+    }
+
+    /**
      * Refresh update data for active plugins (Freemius or WP.org) before reading the transient.
      *
      * @param array $items Catalog items.
@@ -576,9 +663,104 @@ class SuiteMenu {
         if ( ! function_exists( 'get_plugins' ) ) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
-        ( new UpdateProviderRegistry() )->refresh( $items, get_plugins() );
+        $installed_plugins = get_plugins();
+        $expired           = $this->expire_lagging_wporg_updates( $items, $installed_plugins );
+        ( new UpdateProviderRegistry() )->refresh( $items, $installed_plugins );
+        if ( $expired ) {
+            $this->finish_wporg_requery( $expired );
+        }
         $updates = get_site_transient( 'update_plugins' );
         return is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ? $updates->response : [];
+    }
+
+    /**
+     * Drop our WordPress.org plugins' cached update data when the catalog lists a newer release.
+     *
+     * WordPress.org holds a new release for a few hours during automated review, so the update
+     * cache can predate it by up to 12 hours. Removing a plugin's checked version makes the next
+     * wp_update_plugins() call query WordPress.org again. Each plugin is re-queried once per
+     * catalog version, network-wide, so dashboard loads never repeat it.
+     *
+     * @param array $items Catalog items.
+     * @param array $installed_plugins Installed plugins data.
+     *
+     * @return array Removed cache entries keyed by plugin file, for restoring if the query fails.
+     */
+    private function expire_lagging_wporg_updates( array $items, array $installed_plugins ): array {
+        $transient = get_site_transient( 'update_plugins' );
+        if ( ! is_object( $transient ) ) {
+            return []; // Without a cache, WordPress queries anyway.
+        }
+        $response  = isset( $transient->response ) && is_array( $transient->response ) ? $transient->response : [];
+        $attempted = get_site_transient( 'gravityops_wporg_requery_v1' );
+        $attempted = is_array( $attempted ) ? $attempted : [];
+        $expired   = [];
+
+        foreach ( $items as $item ) {
+            if ( ! is_array( $item ) || ! in_array( $item['status'] ?? '', [ 'published', 'retired' ], true ) ) {
+                continue;
+            }
+            $count = 0;
+            $state = $this->apply_plugin_state( $item, $installed_plugins, $response, $count );
+            $file  = $state['update_file'];
+            if ( ! $state['has_update'] || $state['has_package'] || 'wordpress-org' !== $state['update_provider'] || ( $attempted[ $file ] ?? '' ) === $state['new_version'] ) {
+                continue;
+            }
+
+            $attempted[ $file ] = $state['new_version'];
+            foreach ( [ 'checked', 'response', 'no_update' ] as $key ) {
+                if ( isset( $transient->$key ) && is_array( $transient->$key ) && array_key_exists( $file, $transient->$key ) ) {
+                    $expired[ $file ][ $key ] = $transient->{$key}[ $file ];
+                    unset( $transient->{$key}[ $file ] );
+                }
+            }
+            $expired[ $file ] = $expired[ $file ] ?? [];
+        }
+
+        if ( $expired ) {
+            set_site_transient( 'gravityops_wporg_requery_v1', $attempted, WEEK_IN_SECONDS );
+            set_site_transient( 'update_plugins', $transient );
+        }
+
+        return $expired;
+    }
+
+    /**
+     * Make sure WordPress re-queried the expired plugins, and put their old data back if it could not.
+     *
+     * A failed query leaves no checked version, which would make WordPress retry on every later
+     * update check instead of waiting for its normal schedule.
+     *
+     * @param array $expired Removed cache entries keyed by plugin file.
+     *
+     * @return void
+     */
+    private function finish_wporg_requery( array $expired ): void {
+        // A no-op when a provider already re-queried during this request.
+        wp_update_plugins();
+
+        $transient = get_site_transient( 'update_plugins' );
+        if ( ! is_object( $transient ) ) {
+            return;
+        }
+
+        $restored = false;
+        foreach ( $expired as $file => $entries ) {
+            if ( isset( $transient->checked[ $file ] ) ) {
+                continue;
+            }
+            foreach ( $entries as $key => $entry ) {
+                if ( ! isset( $transient->$key ) || ! is_array( $transient->$key ) ) {
+                    $transient->$key = [];
+                }
+                $transient->{$key}[ $file ] = $entry;
+                $restored                   = true;
+            }
+        }
+
+        if ( $restored ) {
+            set_site_transient( 'update_plugins', $transient );
+        }
     }
 
     /**
@@ -668,6 +850,12 @@ class SuiteMenu {
         if ( $has_update ) {
             ++$updates_count;
         }
+        $provider = '';
+        foreach ( $item['variants'] ?? [] as $variant ) {
+            if ( $file && is_array( $variant ) && ( $variant['plugin_file'] ?? '' ) === $file ) {
+                $provider = (string) ( $variant['update_provider'] ?? '' );
+            }
+        }
         return array_merge(
             $item,
             [
@@ -680,6 +868,7 @@ class SuiteMenu {
 				'has_package'        => $has_package,
 				'new_version'        => $new_version,
 				'update_file'        => $has_update ? $file : '',
+				'update_provider'    => $provider,
 				'plugin_file_active' => $active ? $file : '',
 				'plugin_file_action' => $file,
 				'uses_free'          => $file && $file === $free,
@@ -702,10 +891,10 @@ class SuiteMenu {
     public function enqueue_assets( $hook ) {
         $page                 = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         $is_gravityops_screen = ( false !== strpos( (string) $hook, 'gravity_ops' ) ) || ( 'gravity_ops' === $page );
-        $is_freemius          = (bool) preg_match( '/\-(account|pricing|affiliation)$/', $page );
         $is_gf_page           = ( 0 === strpos( $page, 'gf_' ) ) || ( false !== strpos( (string) $hook, 'forms_page_gf' ) );
 
-        $this->core->admin_assets()->enqueue( $is_gravityops_screen, $is_freemius, $is_gf_page );
+        // Freemius pages are left to AdminShell, which only styles those owned by a registered plugin.
+        $this->core->admin_assets()->enqueue( $is_gravityops_screen, false, $is_gf_page );
     }
 
     /**
@@ -753,6 +942,7 @@ class SuiteMenu {
         add_action( 'wp_ajax_gops_refresh_updates', [ $this, 'ajax_refresh_updates' ], $priority );
         add_action( 'wp_ajax_gops_check_suite_updates', [ $this, 'ajax_check_suite_updates' ], $priority );
         add_action( 'wp_ajax_gops_get_changelog', [ $this, 'ajax_get_changelog' ], $priority );
+        add_action( 'wp_ajax_gops_revoke_catalog', [ $this, 'ajax_revoke_catalog' ], $priority );
         $this->did_ajax_hook = true;
     }
 
@@ -1120,9 +1310,27 @@ class SuiteMenu {
         check_ajax_referer( 'gops_admin', 'nonce' );
         $this->require_catalog_capability();
         $manual = isset( $_POST['manual'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['manual'] ) );
+        if ( $manual ) {
+            // An explicit refresh is the administrator choosing to load the catalog.
+            $this->core->catalog()->grant_consent();
+        }
         $this->core->catalog()->refresh( $manual );
         $updates = get_site_transient( 'update_plugins' );
         wp_send_json_success( $this->refresh_payload( $this->core->catalog()->all(), is_object( $updates ) && isset( $updates->response ) && is_array( $updates->response ) ? $updates->response : [], sanitize_key( wp_unslash( $_POST['gops_filter'] ?? 'all' ) ) ) );
+    }
+
+    /**
+     * AJAX handler that stops loading the catalog and forgets the downloaded copy.
+     *
+     * @return void
+     */
+    public function ajax_revoke_catalog() {
+        check_ajax_referer( 'gops_admin', 'nonce' );
+        $this->require_catalog_capability();
+        if ( ! $this->core->catalog()->revoke_consent() ) {
+            wp_send_json_error( [ 'message' => 'The product catalog setting could not be changed.' ], 500 );
+        }
+        wp_send_json_success( [ 'message' => 'The product catalog will no longer be loaded.' ] );
     }
 
     /**
@@ -1236,7 +1444,8 @@ class SuiteMenu {
      * @return void
      */
     public function maybe_handle_plugin_toggle() {
-        if ( empty( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+        if ( 'post' !== $method ) {
             return;
         }
         if ( empty( $_POST['gops-action'] ) || empty( $_POST['plugin'] ) || empty( $_POST['gops_nonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing

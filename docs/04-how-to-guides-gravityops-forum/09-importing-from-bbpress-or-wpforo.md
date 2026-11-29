@@ -22,12 +22,12 @@ You can import from:
 3. Click **Preview import**. Nothing is written. The preview shows:
    - how many forums, topics, and replies will be imported, and how many were imported before;
    - content that is not imported because of its status (see below);
-   - authors with no matching user on this site (on Premium, every author, with a choice of user: see "Choosing authors" below);
+   - authors with no matching user on this site (on a paid plan, every author, with a choice of user: see "Choosing authors" below);
    - one row per source forum, with a choice of **Create a new forum**, **Map to** an existing forum, or **Skip**. Forums imported before are mapped to the same forum again and marked "Imported before".
 4. Set the options:
    - **Board** and **Access set** for new forums.
    - **Status of new forums:** match the source (published becomes Active; private and hidden stay private and hidden; a disabled wpForo forum becomes hidden), or create every forum as a draft and publish it later.
-   - **Sub-forums:** keep sub-forums nested under their parent (Premium). On the free plan, and when this is off, every forum is created at the top level.
+   - **Sub-forums:** keep sub-forums nested under their parent (paid plans). On the free plan, and when this is off, every forum is created at the top level.
    - **Default author** for posts whose author has no matching user, and whether to add an entry note naming the original author.
    - **Topic limit** for a trial run. The replies of the imported topics are imported too. An uploaded export file is kept after a trial run, so you can run the full import without uploading it again.
    - **Tags**, **Sticky topics**, **Closed topics** (locked), and **IP addresses** (off by default).
@@ -35,11 +35,11 @@ You can import from:
 5. Click **Start**. The import runs in batches and shows its progress. You can pause and resume it, and if you leave the page, the Import tab offers to continue it when you come back.
 6. When a dry run looks right, untick **Dry run** and click **Start** again.
 
-## Choosing authors (Premium)
+## Choosing authors (paid plans)
 
 Each post is matched to a user on this site automatically: by user ID (bbPress and wpForo on this site), then by username, then by email. Posts with no match get the default author.
 
-On Premium, the preview lists every author in the source with their post count, user ID, username, email or guest name, and the user they were matched to automatically. For each author, choose:
+On a paid plan, the preview lists every author in the source with their post count, user ID, username, email or guest name, and the user they were matched to automatically. For each author, choose:
 
 - **Keep the automatic match** (the default);
 - **Use the default author**, for example to stop a guest's email matching a user;
@@ -74,7 +74,7 @@ Super sticky topics are stored in a site option, not in the posts, so a WordPres
 | wpForo | GravityOps Forum |
 | --- | --- |
 | Category (a top-level forum) | Forum. Choose **Skip** if you do not want it |
-| Forum and sub-forum | Forum; sub-forums stay nested on Premium when you keep sub-forums |
+| Forum and sub-forum | Forum; sub-forums stay nested on paid plans when you keep sub-forums |
 | Disabled forum | Hidden forum |
 | Topic | Entry on the forum's topic form. The topic's first post is its content |
 | Sticky topic | Sticky in its forum |
@@ -113,14 +113,14 @@ The importer is available as WordPress abilities, for the REST API and AI assist
 | --- | --- |
 | `gofrm/list-import-sources` | Lists the sources and the bbPress and wpForo content found on this site, with one entry per wpForo board. Each entry's `args` is the `source` to pass to the other abilities |
 | `gofrm/preview-import` | Previews an import without writing anything, including every source author (`authors.list`) with its automatic match |
-| `gofrm/start-import` | Starts an import job (a dry run unless `dry_run` is `false`). On Premium, `author_map` chooses users for source authors |
+| `gofrm/start-import` | Starts an import job (a dry run unless `dry_run` is `false`). On paid plans, `author_map` chooses users for source authors |
 | `gofrm/continue-import` | Runs the next batch; call it until `done` is `true` |
 | `gofrm/get-import-status` | Shows a job's progress |
 | `gofrm/cancel-import` | Cancels a job; content already imported is kept |
 
 For wpForo, pass `{ "type": "wpforo", "board": 2 }` as the source (board `0` is wpForo's default board).
 
-`author_map` (Premium) is a list of `{ "author": "<key>", "user_id": <id> }`. The key comes from `authors.list` in the preview, such as `id:12`, `login:jane`, `email:jane@example.com`, or `name:Guest Gary`. A `user_id` of `0` sends that author's posts to the default author. Authors you leave out keep the automatic match. On the free plan, `author_map` is refused.
+`author_map` (paid plans) is a list of `{ "author": "<key>", "user_id": <id> }`. The key comes from `authors.list` in the preview, such as `id:12`, `login:jane`, `email:jane@example.com`, or `name:Guest Gary`. A `user_id` of `0` sends that author's posts to the default author. Authors you leave out keep the automatic match. On the free plan, `author_map` is refused.
 
 To import an export file through abilities, upload it on the Import tab and pass its `upload_id`, or add the `.xml` file to the Media Library and pass its `attachment_id`.
 

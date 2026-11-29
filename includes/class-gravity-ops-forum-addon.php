@@ -1304,7 +1304,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             $this->_slug,
             [],
             '',
-            false,
+            true,
             gofrm_fs()
         );
     }
@@ -4347,7 +4347,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * @param string $previous_version The previously installed version.
      */
     public function upgrade( $previous_version ) {
-        if ( version_compare( $previous_version, $this->_version, '<' ) ) {
+        // Gravity Forms passes null on a fresh install.
+        if ( version_compare( (string) $previous_version, $this->_version, '<' ) ) {
             global $wpdb;
             $access_table = $this->get_access_table_name();
             $is_fresh = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $access_table ) ) ) !== $access_table;

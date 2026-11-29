@@ -17,10 +17,10 @@ declare(strict_types=1);
 namespace GOFRM\League\CommonMark\Extension\SmartPunct;
 
 use GOFRM\League\CommonMark\Delimiter\DelimiterInterface;
-use GOFRM\League\CommonMark\Delimiter\Processor\DelimiterProcessorInterface;
+use GOFRM\League\CommonMark\Delimiter\Processor\NonWrappingDelimiterProcessorInterface;
 use GOFRM\League\CommonMark\Node\Inline\AbstractStringContainer;
 
-final class QuoteProcessor implements DelimiterProcessorInterface
+final class QuoteProcessor implements NonWrappingDelimiterProcessorInterface
 {
     /** @psalm-readonly */
     private string $normalizedCharacter;

@@ -813,6 +813,56 @@
 		e.preventDefault();
 		e.stopPropagation();
 
+		if (action === 'load-catalog') {
+			setButtonLoading(btn, true);
+			ajaxRequest('gops_check_suite_updates', { manual: '1' })
+				.done(function (response) {
+					if (
+						response &&
+						response.success &&
+						response.data &&
+						response.data.fresh_catalog
+					) {
+						window.location.reload();
+						return;
+					}
+					setButtonLoading(btn, false);
+					showNotice(
+						'warning',
+						'The catalog could not be loaded. Please try again later.'
+					);
+				})
+				.fail(function () {
+					setButtonLoading(btn, false);
+					showNotice('error', 'The catalog could not be loaded.');
+				});
+			return;
+		}
+
+		if (action === 'revoke-catalog') {
+			setButtonLoading(btn, true);
+			ajaxRequest('gops_revoke_catalog')
+				.done(function (response) {
+					if (response && response.success) {
+						window.location.reload();
+						return;
+					}
+					setButtonLoading(btn, false);
+					showNotice(
+						'error',
+						'The product catalog setting could not be changed.'
+					);
+				})
+				.fail(function () {
+					setButtonLoading(btn, false);
+					showNotice(
+						'error',
+						'The product catalog setting could not be changed.'
+					);
+				});
+			return;
+		}
+
 		if (action === 'refresh-catalog') {
 			setButtonLoading(btn, true);
 			ajaxRequest('gops_check_suite_updates', { manual: '1' })
@@ -1019,7 +1069,12 @@
 			return;
 		}
 
+		// Only restyle Freemius pages the server matched to a registered plugin. Every
+		// Freemius-powered plugin shares these suffixes, so without config it is not ours.
 		const config = window.gops_admin_config || null;
+		if (!config || !config.slug) {
+			return;
+		}
 
 		// Header injection
 		if (!qs('.gops-header', fsWrap)) {
@@ -1073,48 +1128,7 @@
 		nav.className = 'gops-tabs';
 
 		// Determine core tabs per config
-		let tabs = [];
-		if (config && config.tabs && config.tabs.length > 0) {
-			tabs = config.tabs;
-		} else {
-			// Fallback generic
-			tabs.push(
-				{
-					id: 'overview',
-					label: 'Overview',
-					url: 'admin.php?page=' + baseSlug + '&tab=overview',
-				},
-				{
-					id: 'feeds',
-					label: 'Feeds',
-					url: 'admin.php?page=' + baseSlug + '&tab=feeds',
-				},
-				{
-					id: 'help',
-					label: 'Help',
-					url: 'admin.php?page=' + baseSlug + '&tab=help',
-				}
-			);
-
-			// Freemius tabs fallback
-			tabs.push(
-				{
-					id: 'account',
-					label: 'Account',
-					url: 'admin.php?page=' + baseSlug + '-account',
-				},
-				{
-					id: 'affiliation',
-					label: 'Affiliation',
-					url: 'admin.php?page=' + baseSlug + '-affiliation',
-				},
-				{
-					id: 'pricing',
-					label: 'Pricing',
-					url: 'admin.php?page=' + baseSlug + '-pricing',
-				}
-			);
-		}
+		const tabs = config.tabs || [];
 
 		tabs.forEach(function (t) {
 			const a = document.createElement('a');

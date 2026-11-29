@@ -65,7 +65,7 @@ When the setting is disabled, author names are plain text, every `/user/` URL re
 
 -   `gofrm_public_profile_url` filters a member's profile URL. Return an empty string to leave that member without a linked profile.
 -   `gofrm_public_profile_sections` fires after the default sections of a public profile, with the member's `WP_User` and the IDs of the forums the visitor can view.
--   Premium themes can override the page by copying `templates/public-profile.php` to `gravityops-forum/public-profile.php`.
+-   On paid plans, themes can override the page by copying `templates/public-profile.php` to `gravityops-forum/public-profile.php`.
 
 ---
 

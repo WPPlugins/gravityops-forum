@@ -1534,6 +1534,13 @@ namespace GOFRM {
     'namespace' => 'League\\CommonMark\\Extension\\SmartPunct',
     'concrete' => 'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\EllipsesParser',
   ),
+  'League\\CommonMark\\Extension\\SmartPunct\\EscapedEllipsesParser' => 
+  array (
+    'type' => 'class',
+    'classname' => 'EscapedEllipsesParser',
+    'namespace' => 'League\\CommonMark\\Extension\\SmartPunct',
+    'concrete' => 'GOFRM\\League\\CommonMark\\Extension\\SmartPunct\\EscapedEllipsesParser',
+  ),
   'League\\CommonMark\\Extension\\SmartPunct\\Quote' => 
   array (
     'type' => 'class',
@@ -2945,6 +2952,13 @@ namespace GOFRM {
     'interfacename' => 'DelimiterProcessorInterface',
     'namespace' => 'League\\CommonMark\\Delimiter\\Processor',
     'concrete' => 'GOFRM\\League\\CommonMark\\Delimiter\\Processor\\DelimiterProcessorInterface',
+  ),
+  'League\\CommonMark\\Delimiter\\Processor\\NonWrappingDelimiterProcessorInterface' => 
+  array (
+    'type' => 'interface',
+    'interfacename' => 'NonWrappingDelimiterProcessorInterface',
+    'namespace' => 'League\\CommonMark\\Delimiter\\Processor',
+    'concrete' => 'GOFRM\\League\\CommonMark\\Delimiter\\Processor\\NonWrappingDelimiterProcessorInterface',
   ),
   'League\\CommonMark\\Environment\\EnvironmentAwareInterface' => 
   array (

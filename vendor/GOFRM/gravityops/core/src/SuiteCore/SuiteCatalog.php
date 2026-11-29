@@ -143,6 +143,51 @@ class SuiteCatalog {
 	}
 
 	/**
+	 * Whether the catalog may be downloaded without an explicit refresh.
+	 *
+	 * @return bool
+	 */
+	public function automatic_refresh_allowed(): bool {
+		return $this->client->automatic_refresh_allowed();
+	}
+
+	/**
+	 * Records that an administrator chose to load the catalog.
+	 *
+	 * @return bool
+	 */
+	public function grant_consent(): bool {
+		return $this->client->grant_consent();
+	}
+
+	/**
+	 * Whether an administrator has chosen to load the catalog.
+	 *
+	 * @return bool
+	 */
+	public function has_consent(): bool {
+		return $this->client->has_consent();
+	}
+
+	/**
+	 * Whether withdrawing consent stops automatic refreshes.
+	 *
+	 * @return bool
+	 */
+	public function consent_required(): bool {
+		return $this->client->consent_required();
+	}
+
+	/**
+	 * Withdraws consent and forgets the downloaded catalog.
+	 *
+	 * @return bool
+	 */
+	public function revoke_consent(): bool {
+		return $this->client->revoke_consent();
+	}
+
+	/**
 	 * Resolve an identifier before constructing a read-only changelog route.
 	 *
 	 * @param string $identifier Requested product.
