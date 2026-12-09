@@ -81,7 +81,12 @@ class Gravity_Ops_Forum_Router {
             $not_found = !$forum || !gravityops_forum_can( 'view', (int) $forum['id'] );
             if ( !$not_found && get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'topic' ) ) {
                 $topic = $this->repository->get_topic( $topic_id );
-                $not_found = !$topic || (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' ) !== (int) $forum['id'];
+                $topic_forum_id = (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' );
+                $not_found = !$topic || $topic_forum_id !== (int) $forum['id'];
+                // A topic moved to another forum keeps working at its old address.
+                if ( $topic && $not_found ) {
+                    $this->maybe_redirect_moved_topic( $topic_id, $topic_forum_id );
+                }
             }
         } elseif ( 'user' === get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'page' ) ) {
             $not_found = !$this->public_profile_exists( absint( get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'user' ) ) );
@@ -96,6 +101,26 @@ class Gravity_Ops_Forum_Router {
                 nocache_headers();
             }
         }
+    }
+
+    /**
+     * Send a link to a topic's old forum to the forum the topic is in now, when the visitor can view it.
+     *
+     * @param int $topic_id The topic ID.
+     * @param int $forum_id The topic's current forum ID.
+     * @return void Exits after redirecting.
+     */
+    private function maybe_redirect_moved_topic( $topic_id, $forum_id ) {
+        $forum = ( $forum_id ? $this->repository->get_forum_by_id( $forum_id ) : null );
+        if ( !$forum || !gravityops_forum_can( 'view', $forum_id ) ) {
+            return;
+        }
+        $url = Gravity_Ops_Forum_Addon::get_instance()->get_forum_url( 'topic', [
+            'forum_slug' => $forum['slug'],
+            'topic_id'   => $topic_id,
+        ] );
+        wp_safe_redirect( $url, 301 );
+        exit;
     }
 
     /**

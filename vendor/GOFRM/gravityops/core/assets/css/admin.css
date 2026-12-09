@@ -86,6 +86,13 @@ button.gops-link{background:none;border:0;padding:0;font:inherit;line-height:1.3
 .gops-spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;margin-left:6px;vertical-align:-2px;animation:gops-spin .7s linear infinite}
 @keyframes gops-spin{to{transform:rotate(360deg)}}
 
+/* Full-screen block while a plugin is updated, activated or deactivated */
+.gops-busy-overlay{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;background:rgba(26,20,41,.6);cursor:wait}
+.gops-busy-overlay__box{background:#fff;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:24px 32px;text-align:center;max-width:min(360px,92vw)}
+.gops-busy-overlay__spinner{width:28px;height:28px;border-width:3px;margin:0 0 12px;color:#5F6EEA}
+.gops-busy-overlay__label{margin:0;font-size:15px;font-weight:600}
+.gops-busy-overlay__hint{margin:6px 0 0;color:#50575e}
+
 /* Modal */
 .gops-modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:100000}
 .gops-modal.is-open{display:flex}
@@ -283,9 +290,9 @@ button.gops-link{background:none;border:0;padding:0;font:inherit;line-height:1.3
 }
 
 /* Time-limited product-page campaign; no admin-wide notice hook is used. */
-.gops-admin .gops-bf26-notice { margin: 16px 0; }
-.gops-admin .gops-bf26-dismiss { margin-left: 12px; }
-.gops-admin .gops-bf26-status { color: #b32d2e; }
+.gops-admin .gops-campaign-notice { margin: 16px 0; }
+.gops-admin .gops-campaign-dismiss { margin-left: 12px; }
+.gops-admin .gops-campaign-status { color: #b32d2e; }
 
 /* Catalog categories share the dashboard's existing tile grid. */
 .gops-catalog-group {

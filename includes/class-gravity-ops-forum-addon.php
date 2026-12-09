@@ -169,10 +169,30 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      *
      * 1: access set slug, is_builtin and all_forums, plus the forum topic_access_id column.
      * 2: form assignment feed_id.
+     * 3: forum auto_close_days, auto_move_days, auto_move_forum_id and auto_age_from.
      *
      * @var int
      */
-    const SCHEMA_VERSION = 2;
+    const SCHEMA_VERSION = 3;
+
+    /**
+     * The cron hook that closes and moves inactive topics.
+     *
+     * @var string
+     */
+    const LIFECYCLE_CRON_HOOK = 'gofrm_topic_lifecycle';
+
+    /**
+     * Forum columns that hold a forum's close and move schedule.
+     *
+     * @var string[]
+     */
+    const LIFECYCLE_COLUMNS = [
+        'auto_close_days',
+        'auto_move_days',
+        'auto_move_forum_id',
+        'auto_age_from'
+    ];
 
     /**
      * The built-in access sets: name, slug and permissions.
@@ -1470,6 +1490,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 wp_send_json_error( 'Unauthorized: only moderators can sticky' );
             }
         }
+        if ( 'move' === $action ) {
+            wp_send_json_error( 'Invalid action' );
+        }
         switch ( $action ) {
             case 'lock':
                 $is_locked = gform_get_meta( $topic_id, self::PREFIX . 'is_locked' );
@@ -1480,6 +1503,11 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                     }
                 }
                 $this->repository->lock_topic( $topic_id, !$is_locked, $is_moderator );
+                // Reopening counts as activity, so inactive-topic schedules count from now.
+                if ( $is_locked ) {
+                    gform_delete_meta( $topic_id, self::PREFIX . 'auto_locked' );
+                    gform_update_meta( $topic_id, self::PREFIX . 'reopened_at', current_time( 'mysql', true ) );
+                }
                 wp_send_json_success( [
                     'new_label' => ( $is_locked ? 'Lock Topic' : 'Unlock Topic' ),
                     'is_locked' => !$is_locked,
@@ -2122,14 +2150,17 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             ] );
             return;
         }
-        // Premium presets the status of a new forum whose access set has audience keys.
+        // Premium presets the status of a new forum whose access set has audience keys, and can
+        // move inactive topics to a forum on any board.
         $private_status = '';
+        $all_forums = [];
         $this->render_admin_view( 'forums', [
             'board'          => (object) $board,
             'forums'         => $forums,
             'access_sets'    => $this->repository->get_access_sets(),
             'addon_slug'     => $this->_slug,
             'private_status' => $private_status,
+            'all_forums'     => $all_forums,
         ] );
     }
 
@@ -2596,7 +2627,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         $status = sanitize_text_field( wp_unslash( $_POST['status'] ?? 'active' ) );
         $topics_per_page = absint( $_POST['topics_per_page'] ?? 20 );
         $slug = $this->get_unique_slug( $slug, $this->get_forum_table_name(), $id );
-        $this->repository->save_forum( [
+        $forum_data = [
             'id'              => $id,
             'board_id'        => $board_id,
             'parent_id'       => $parent_id,
@@ -2607,7 +2638,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             'topic_access_id' => $topic_access_id,
             'status'          => $status,
             'topics_per_page' => $topics_per_page,
-        ] );
+        ];
+        $this->repository->save_forum( $forum_data );
         wp_safe_redirect( add_query_arg( [
             'page'     => $this->_slug,
             'tab'      => 'forums',
@@ -3044,12 +3076,6 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         } elseif ( $any_failed ) {
             $notice = 'failed';
             $is_skipped = false;
-        } elseif ( gofrm_fs()->can_use_premium_code__premium_only() ) {
-            if ( gofrm_fs()->is_plan_or_trial( 'premium' ) ) {
-                $is_skipped = $this->did_processing_skip_or_delay__premium_only( $form );
-            } else {
-                $is_skipped = false;
-            }
         } else {
             $is_skipped = false;
         }
@@ -3625,6 +3651,26 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                             'name'    => 'topics_per_page',
                             'type'    => 'int(11)',
                             'default' => 20,
+                        ],
+                        [
+                            'name'    => 'auto_close_days',
+                            'type'    => 'int(11)',
+                            'default' => 0,
+                        ],
+                        [
+                            'name'    => 'auto_move_days',
+                            'type'    => 'int(11)',
+                            'default' => 0,
+                        ],
+                        [
+                            'name'    => 'auto_move_forum_id',
+                            'type'    => 'bigint(20) unsigned',
+                            'default' => 0,
+                        ],
+                        [
+                            'name'    => 'auto_age_from',
+                            'type'    => 'varchar(20)',
+                            'default' => 'activity',
                         ]
                     ],
                     'primary_key' => 'id',
@@ -4165,6 +4211,12 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
                 }
                 update_option( self::PREFIX . 'schema_version', 2 );
             }
+            if ( $current < 3 ) {
+                if ( !$this->upgrade_schema_topic_lifecycle() ) {
+                    return;
+                }
+                update_option( self::PREFIX . 'schema_version', 3 );
+            }
         } finally {
             delete_option( self::PREFIX . 'schema_lock' );
         }
@@ -4260,6 +4312,16 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             }
         }
         return true;
+    }
+
+    /**
+     * Schema step 3: the forum columns for closing and moving inactive topics.
+     *
+     * @return bool Whether the step completed.
+     */
+    private function upgrade_schema_topic_lifecycle() {
+        $table = $this->get_forum_table_name();
+        return $this->add_column_if_missing( $table, 'auto_close_days', 'int(11) NOT NULL DEFAULT 0' ) && $this->add_column_if_missing( $table, 'auto_move_days', 'int(11) NOT NULL DEFAULT 0' ) && $this->add_column_if_missing( $table, 'auto_move_forum_id', 'bigint(20) unsigned NOT NULL DEFAULT 0' ) && $this->add_column_if_missing( $table, 'auto_age_from', "varchar(20) NOT NULL DEFAULT 'activity'" );
     }
 
     /**
@@ -4420,6 +4482,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         delete_option( "{$this->prefix}feed_sync_version" );
         delete_option( "{$this->prefix}feed_sync_lock" );
         delete_option( "{$this->prefix}feed_missing" );
+        delete_option( "{$this->prefix}lifecycle_lock" );
+        wp_clear_scheduled_hook( self::LIFECYCLE_CRON_HOOK );
+        wp_clear_scheduled_hook( self::LIFECYCLE_CRON_HOOK, ['continue'] );
         delete_option( Gravity_Ops_Forum_Importer::JOB_OPTION );
         delete_option( Gravity_Ops_Forum_Importer::FORUM_MAP_OPTION );
         Gravity_Ops_Forum_Import_Source_Wxr::delete_dir();
@@ -4432,6 +4497,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             "{$this->prefix}last_post_at",
             "{$this->prefix}is_locked",
             "{$this->prefix}locked_by_moderator",
+            "{$this->prefix}auto_locked",
+            "{$this->prefix}reopened_at",
             "{$this->prefix}is_sticky",
             "{$this->prefix}topic_id",
             "{$this->prefix}is_post",

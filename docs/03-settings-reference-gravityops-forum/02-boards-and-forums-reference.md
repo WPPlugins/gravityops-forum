@@ -62,6 +62,13 @@ When creating or editing a forum, you will find the following fields:
 -   **Access Set**: A dropdown to select which permission group applies to this forum. Access sets define who can view, post, and moderate content. You can manage these sets in the **Access** tab.
 -   **Start Topics Access Set**: Optional. Leave this as **Same as Forum Access** unless starting a topic should require a higher set than viewing or replying. Users must meet both sets to start a topic. Reply access is unchanged. Use a higher set such as **Moderator** when only staff should open topics.
 -   **Topics Per Page**: Controls how many topics are shown per page in this forum's topic list. Default is `20`.
+-   **Inactive Topics** (Premium): Optional. Closes and moves this forum's topics once they have been inactive for a while, for example to keep an archive.
+    -   **Close topics after N days**: Locks each topic, so members can no longer reply. Moderators can still reply and can reopen it.
+    -   **Move topics after N days to**: Moves each topic, with its replies, to the forum you choose, on any board. The two settings have their own number of days, so topics can be closed and moved together or closed first and moved later. Either one can be used alone.
+    -   **Count days from**: **The latest post in the topic** (the default) or **When the topic was started**.
+    -   Sticky topics are never closed or moved. Reopening a closed topic counts as activity: its days start again, so it closes again, and moves, once it has been inactive for the set number of days, in either counting mode. Links to a moved topic's old address redirect to its new one.
+    -   Checks run hourly through WP-Cron, so a topic is closed or moved within about an hour of becoming due. On sites where WP-Cron only runs on page visits, a quiet site may take longer.
+    -   A moved topic keeps the form it was posted with. Give both forums the same topic and reply forms, for example a global or board assignment, so extra fields still show after the move.
 -   **ID**: Each forum has a unique ID, which can be found in the ID column of the forums list. This ID is used by `[gofrm_forum id="..."]`. For `[gofrm_topic]`, use the topic entry ID.
 
 ### Forum Actions

@@ -31,7 +31,7 @@ final class ProductRegistryValidator {
 		$urls        = new UrlValidator();
 		foreach ( $records as $id => &$record ) {
 			Schema::identifier( $id, 'product key' );
-			Schema::keys( $record, [ 'product_id', 'slug', 'suite_slug', 'aliases', 'type', 'status', 'order', 'name', 'description', 'commercial_model', 'marketing_url', 'purchase_url', 'download_url', 'docs_url', 'changelog_url', 'icon_url', 'category', 'admin_path', 'community_url', 'promotion', 'variants', 'latest_version', 'released_at' ], $id );
+			$record = Schema::known( $record, [ 'product_id', 'slug', 'suite_slug', 'aliases', 'type', 'status', 'order', 'name', 'description', 'commercial_model', 'marketing_url', 'purchase_url', 'download_url', 'docs_url', 'changelog_url', 'icon_url', 'category', 'admin_path', 'community_url', 'promotion', 'variants', 'latest_version', 'released_at' ], $id );
 			if ( $id !== $record['product_id'] ) {
 				Schema::fail( $id . '.product_id', 'must match its registry key' );
 			}
@@ -77,7 +77,7 @@ final class ProductRegistryValidator {
 			}
 			$record['admin_path']    = $this->admin_path( $record['admin_path'], $id );
 			$record['community_url'] = $urls->community( $record['community_url'], $id . '.community_url' );
-			$this->variants( $record, $files );
+			$record['variants']      = $this->variants( $record, $files );
 			$this->promotion( $record );
 			if ( ! is_string( $record['latest_version'] ) || ( '' !== $record['latest_version'] && ! preg_match( '/^[0-9][0-9A-Za-z._+-]{0,63}$/D', $record['latest_version'] ) ) || ! is_string( $record['released_at'] ) || ( '' !== $record['released_at'] && ! preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $record['released_at'] ) ) ) {
 				Schema::fail( $id, 'has invalid release metadata' );
@@ -109,17 +109,19 @@ final class ProductRegistryValidator {
 	 *
 	 * @param array $record Product.
 	 * @param array $files  Registry-wide file identities.
-	 * @return void
+	 * @return array Variants without fields this client does not know.
 	 */
-	private function variants( $record, &$files ): void {
+	private function variants( $record, &$files ): array {
 		$id = $record['product_id'];
 		if ( ! is_array( $record['variants'] ) || ! Schema::is_list( $record['variants'] ) || [] === $record['variants'] ) {
 			Schema::fail( $id . '.variants', 'must be a nonempty list' );
 		}
 		$channels = [];
+		$variants = [];
 		foreach ( $record['variants'] as $variant ) {
-			Schema::keys( $variant, [ 'channel', 'plugin_file', 'update_provider', 'wporg_slug' ], $id . '.variants' );
-			$channel = $variant['channel'];
+			$variant    = Schema::known( $variant, [ 'channel', 'plugin_file', 'update_provider', 'wporg_slug' ], $id . '.variants' );
+			$variants[] = $variant;
+			$channel    = $variant['channel'];
 			if ( ! in_array( $channel, [ 'free', 'premium' ], true ) || isset( $channels[ $channel ] ) || ! in_array( $variant['update_provider'], [ 'wordpress-org', 'freemius', 'none' ], true ) ) {
 				Schema::fail( $id . '.variants', 'has an invalid or duplicate channel/provider' );
 			}
@@ -146,6 +148,7 @@ final class ProductRegistryValidator {
 		if ( ( 'free' === $record['commercial_model'] && ( 1 !== count( $record['variants'] ) || [ 'free' ] !== array_keys( $channels ) ) ) || ( 'premium' === $record['commercial_model'] && [ 'premium' ] !== array_keys( $channels ) ) || ( 'freemium' === $record['commercial_model'] && ( 2 !== count( $record['variants'] ) || [ 'wordpress-org' ] !== ( $channels['free'] ?? null ) || [ 'freemius' ] !== ( $channels['premium'] ?? null ) ) ) ) {
 			Schema::fail( $id . '.variants', 'does not match its commercial model' );
 		}
+		return $variants;
 	}
 
 	/**
@@ -159,14 +162,15 @@ final class ProductRegistryValidator {
 		if ( null === $promotion ) {
 			return;
 		}
-		if ( ! is_array( $promotion ) || ! isset( $promotion['enabled'] ) || ! is_bool( $promotion['enabled'] ) || array_diff( array_keys( $promotion ), [ 'enabled', 'code', 'discount_percent', 'message' ] ) ) {
+		if ( ! is_array( $promotion ) || ! isset( $promotion['enabled'] ) || ! is_bool( $promotion['enabled'] ) ) {
 			Schema::fail( $record['product_id'] . '.promotion', 'has invalid fields' );
 		}
 		if ( ! $promotion['enabled'] ) {
 			$record['promotion'] = [ 'enabled' => false ];
 			return;
 		}
-		Schema::keys( $promotion, [ 'enabled', 'code', 'discount_percent', 'message' ], $record['product_id'] . '.promotion' );
+		$promotion           = Schema::known( $promotion, [ 'enabled', 'code', 'discount_percent', 'message' ], $record['product_id'] . '.promotion' );
+		$record['promotion'] = $promotion;
 		if ( 'free' === $record['commercial_model'] || ! is_string( $promotion['code'] ) || ! preg_match( '/^[a-z0-9_-]{1,100}$/iD', $promotion['code'] ) || ! is_int( $promotion['discount_percent'] ) || $promotion['discount_percent'] < 1 || $promotion['discount_percent'] > 100 ) {
 			Schema::fail( $record['product_id'] . '.promotion', 'is inconsistent or invalid' );
 		}

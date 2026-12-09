@@ -171,6 +171,8 @@ final class CatalogClient {
 	/**
 	 * Withdraws consent: stops background refreshes and forgets the downloaded catalog.
 	 *
+	 * The key-version floor survives on purpose, so clearing the catalog cannot re-admit a revoked key.
+	 *
 	 * @return bool Whether consent is now withdrawn.
 	 */
 	public function revoke_consent(): bool {
@@ -214,7 +216,12 @@ final class CatalogClient {
 			return [];
 		}
 		try {
-			$verified           = $this->verifier->verify( $stored['envelope'], time(), $allow_expired );
+			$verified = $this->verifier->verify( $stored['envelope'], time(), $allow_expired );
+			if ( $verified['key_version'] < $this->key_floor() ) {
+				return [];
+			}
+			// Authentic history from an older core raises the floor before anything can wipe it.
+			$this->raise_key_floor( $verified['key_version'] );
 			$stored['snapshot'] = ( new CatalogValidator() )->validate( $verified['catalog'] );
 			unset( $verified['catalog'] );
 			$stored['authentication'] = $verified;
@@ -223,6 +230,57 @@ final class CatalogClient {
 			unset( $error );
 			return [];
 		}
+	}
+
+	/**
+	 * Lowest online-key version this site accepts: the shipped minimum or the highest version seen.
+	 *
+	 * @return int
+	 */
+	public function key_floor(): int {
+		return max( CatalogSignatureVerifier::MIN_KEY_VERSION, $this->seen_key_version() );
+	}
+
+	/**
+	 * Highest key version persisted by this site, or zero.
+	 *
+	 * WordPress returns a stored scalar option as a string, so accept only a canonical integer.
+	 *
+	 * @return int
+	 */
+	private function seen_key_version(): int {
+		$seen = filter_var( $this->cache->get( 'key_floor', 0 ), FILTER_VALIDATE_INT, [ 'options' => [ 'min_range' => 0 ] ] );
+		return false === $seen ? 0 : $seen;
+	}
+
+	/**
+	 * Remember a higher authenticated key version. The floor never decreases.
+	 *
+	 * @param int $version Authenticated online-key version.
+	 * @return void
+	 */
+	private function raise_key_floor( $version ): void {
+		if ( is_int( $version ) && $version > $this->seen_key_version() ) {
+			$this->cache->set( 'key_floor', $version );
+		}
+	}
+
+	/**
+	 * Remove every piece of shared catalog state, including the key-version floor.
+	 *
+	 * Call only from a suite-wide cleanup when the last GravityOps plugin is uninstalled; the
+	 * catalog cache and floor are shared by every GravityOps plugin on the site or network.
+	 *
+	 * @return void
+	 */
+	public static function uninstall(): void {
+		$cache = new CatalogCache();
+		foreach ( [ 'snapshot', 'fetched_at', 'etag', 'status', 'key_floor' ] as $name ) {
+			$cache->delete( $name );
+		}
+		delete_site_option( self::CONSENT_OPTION );
+		delete_site_transient( 'gravityops_catalog_retry_backoff_v1' );
+		wp_clear_scheduled_hook( 'gravityops_catalog_refresh' );
 	}
 
 	/**
@@ -295,8 +353,9 @@ final class CatalogClient {
 			$status = wp_remote_retrieve_response_code( $response );
 			if ( 304 === $status && $stored ) {
 				$this->verifier->verify( $stored['envelope'], time() );
-				$snapshot = $stored['snapshot'];
-				$envelope = $stored['envelope'];
+				$snapshot    = $stored['snapshot'];
+				$envelope    = $stored['envelope'];
+				$key_version = $stored['authentication']['key_version'];
 			} elseif ( 200 === $status ) {
 				$body = wp_remote_retrieve_body( $response );
 				if ( ! is_string( $body ) ) {
@@ -309,11 +368,12 @@ final class CatalogClient {
 				$envelope     = json_decode( $body, true, 32 );
 				$verified     = $this->verifier->verify( $envelope, time() );
 				$prior        = $previous['authentication'] ?? null;
-				if ( $prior && ( $verified['key_version'] < $prior['key_version'] || ( $verified['key_version'] === $prior['key_version'] && ( $verified['key_hash'] !== $prior['key_hash'] || $verified['issued_at'] < $prior['issued_at'] || ( $verified['issued_at'] === $prior['issued_at'] && $verified['payload_hash'] !== $prior['payload_hash'] ) ) ) ) ) {
+				if ( $verified['key_version'] < $this->key_floor() || ( $prior && ( $verified['key_version'] < $prior['key_version'] || ( $verified['key_version'] === $prior['key_version'] && ( $verified['key_hash'] !== $prior['key_hash'] || $verified['issued_at'] < $prior['issued_at'] || ( $verified['issued_at'] === $prior['issued_at'] && $verified['payload_hash'] !== $prior['payload_hash'] ) ) ) ) ) ) {
 					return $this->failure( 'catalog_replay' );
 				}
 				$failure_code = 'invalid_catalog';
 				$snapshot     = ( new CatalogValidator() )->validate( $verified['catalog'] );
+				$key_version  = $verified['key_version'];
 			} else {
 				return $this->failure( 'http_error' );
 			}
@@ -331,6 +391,7 @@ final class CatalogClient {
 			if ( ! $this->cache->set( 'snapshot', $next ) && $this->cache->get( 'snapshot' ) !== $next ) {
 				return $this->failure( 'storage_failed' );
 			}
+			$this->raise_key_floor( $key_version );
 			$this->cache->set( 'fetched_at', $next['fetched_at'] );
 			$this->cache->set( 'etag', $etag );
 			$diagnostics                 = $this->cache->get( 'status', [] );

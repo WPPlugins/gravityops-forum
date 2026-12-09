@@ -30,7 +30,7 @@ final class CampaignValidator {
 		$ids  = [];
 		$urls = new UrlValidator();
 		foreach ( $campaigns as &$campaign ) {
-			Schema::keys( $campaign, [ 'id', 'enabled', 'message', 'button_label', 'url', 'starts_at', 'ends_at', 'product_ids', 'exclude' ], 'suite.campaigns' );
+			$campaign = Schema::known( $campaign, [ 'id', 'enabled', 'message', 'button_label', 'url', 'starts_at', 'ends_at', 'product_ids', 'exclude' ], 'suite.campaigns' );
 			if ( ! is_string( $campaign['id'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]{0,39}$/D', $campaign['id'] ) || isset( $ids[ $campaign['id'] ] ) || ! is_bool( $campaign['enabled'] ) ) {
 				Schema::fail( 'suite.campaigns', 'has an invalid or duplicate identity or enabled state' );
 			}

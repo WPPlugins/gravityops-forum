@@ -840,6 +840,13 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			'topics_per_page' => $data['topics_per_page'] ?? 20,
 		];
 
+		// The close and move schedule changes only when the caller passes it.
+		foreach ( Gravity_Ops_Forum_Addon::LIFECYCLE_COLUMNS as $column ) {
+			if ( array_key_exists( $column, $data ) ) {
+				$values[ $column ] = $data[ $column ];
+			}
+		}
+
 		if ( $id ) {
 			$wpdb->update( $addon->get_forum_table_name(), $values, [ 'id' => $id ] );
 			return $id;
@@ -1524,6 +1531,61 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			gform_delete_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'locked_by_moderator' );
 		}
 		return gform_update_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'is_locked', $is_locked ? 1 : 0 );
+	}
+
+	/**
+	 * Move a topic and its replies to another forum.
+	 *
+	 * Replies carry their own forum ID, so each one moves with the topic, trashed ones included,
+	 * so a restored reply lands in the topic's current forum.
+	 *
+	 * @param int $topic_id The topic ID.
+	 * @param int $forum_id The forum to move it to.
+	 * @return bool Whether the topic was moved.
+	 */
+	public function move_topic( $topic_id, $forum_id ) {
+		$topic_id = absint( $topic_id );
+		$forum_id = absint( $forum_id );
+
+		if ( ! $topic_id || ! $forum_id || 1 !== (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'is_topic' ) ) {
+			return false;
+		}
+
+		$from_forum_id = (int) gform_get_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' );
+		if ( $from_forum_id === $forum_id ) {
+			return false;
+		}
+
+		$reply_form_ids = $this->get_form_ids_by_type( 'reply' );
+		if ( ! empty( $reply_form_ids ) ) {
+			$replies = $this->get_all_entries_in_batches(
+				$reply_form_ids,
+				[
+					'field_filters' => [
+						[
+							'key'   => Gravity_Ops_Forum_Addon::PREFIX . 'topic_id',
+							'value' => $topic_id,
+						],
+					],
+				]
+			);
+			foreach ( $replies as $reply ) {
+				gform_update_meta( $reply['id'], Gravity_Ops_Forum_Addon::PREFIX . 'forum_id', $forum_id );
+			}
+		}
+
+		gform_update_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'forum_id', $forum_id );
+
+		/**
+		 * Fires after a topic and its replies moved to another forum.
+		 *
+		 * @param int $topic_id      The topic ID.
+		 * @param int $from_forum_id The forum it left.
+		 * @param int $forum_id      The forum it moved to.
+		 */
+		do_action( 'gofrm_topic_moved', $topic_id, $from_forum_id, $forum_id );
+
+		return true;
 	}
 
 	/**

@@ -21,16 +21,14 @@ final class SuiteConfigValidator {
 	 * @return array
 	 */
 	public function validate( $record ): array {
-		$has_campaigns = is_array( $record ) && array_key_exists( 'campaigns', $record );
-		$keys          = [ 'name', 'website_url', 'support_email', 'links', 'categories', 'newsletter' ];
-		Schema::keys( $record, $has_campaigns ? array_merge( $keys, [ 'campaigns' ] ) : $keys, 'suite' );
-		if ( $has_campaigns ) {
+		$record = Schema::known( $record, [ 'name', 'website_url', 'support_email', 'links', 'categories', 'newsletter' ], 'suite', [ 'campaigns' ] );
+		if ( array_key_exists( 'campaigns', $record ) ) {
 			$record['campaigns'] = ( new CampaignValidator() )->validate( $record['campaigns'] );
 		}
-		Schema::keys( $record['links'], [ 'docs', 'community_forum', 'support', 'join_community', 'affiliate' ], 'suite.links' );
-		$record['name'] = Schema::text( $record['name'], 100, 'suite.name' );
-		$email          = Schema::text( $record['support_email'], 254, 'suite.support_email' );
-		$email          = sanitize_email( $email );
+		$record['links'] = Schema::known( $record['links'], [ 'docs', 'community_forum', 'support', 'join_community', 'affiliate' ], 'suite.links' );
+		$record['name']  = Schema::text( $record['name'], 100, 'suite.name' );
+		$email           = Schema::text( $record['support_email'], 254, 'suite.support_email' );
+		$email           = sanitize_email( $email );
 		if ( ! is_email( $email ) || 'brightleafdigital.io' !== strtolower( substr( strrchr( $email, '@' ), 1 ) ) ) {
 			Schema::fail( 'suite.support_email', 'must use the approved email domain' );
 		}
@@ -57,7 +55,7 @@ final class SuiteConfigValidator {
 		}
 		$ids = [];
 		foreach ( $categories as &$category ) {
-			Schema::keys( $category, [ 'id', 'label' ], 'suite.categories' );
+			$category = Schema::known( $category, [ 'id', 'label' ], 'suite.categories' );
 			if ( ! is_string( $category['id'] ) || ! preg_match( '/^[a-z0-9-]{1,40}$/D', $category['id'] ) || isset( $ids[ $category['id'] ] ) ) {
 				Schema::fail( 'suite.categories.id', 'must be a unique lowercase identifier' );
 			}
@@ -76,7 +74,7 @@ final class SuiteConfigValidator {
 	 * @return array
 	 */
 	private function newsletter( $newsletter, $urls ): array {
-		Schema::keys( $newsletter, [ 'title', 'description', 'privacy_note', 'page_url' ], 'suite.newsletter' );
+		$newsletter                 = Schema::known( $newsletter, [ 'title', 'description', 'privacy_note', 'page_url' ], 'suite.newsletter' );
 		$newsletter['title']        = Schema::text( $newsletter['title'], 100, 'suite.newsletter.title' );
 		$newsletter['description']  = Schema::text( $newsletter['description'], 300, 'suite.newsletter.description' );
 		$newsletter['privacy_note'] = Schema::text( $newsletter['privacy_note'], 300, 'suite.newsletter.privacy_note' );

@@ -17,6 +17,12 @@ If a conversation has run its course or is becoming problematic, you can lock it
 
 **Note**: Moderators can still see the moderation buttons and reply form even on a locked topic, allowing them to post and unlock as needed.
 
+### Closing Topics Automatically (Premium)
+
+A forum can close topics on its own after a number of days without activity, and move them to another forum such as an archive. Set this up under **Inactive Topics** when editing the forum on the **Forums** tab. See the Boards and Forums Reference for each setting.
+
+An automatically closed topic counts as locked by a moderator, so its author cannot reopen it. When a moderator clicks **Unlock Topic**, the reopening counts as activity: the topic stays open until it has been inactive for the set number of days again, then closes again.
+
 ## 3. Stickying Topics
 
 Use "Sticky" to keep important topics at the top of the forum list, regardless of when the last reply was posted.
@@ -74,3 +80,13 @@ A forum that uses an access set with audience keys admits only sets with the sam
 
 *   **Staff who moderate every forum:** on the **Access** tab, edit the moderator set and turn on **Applies to all forums**. Its members can then view and moderate every forum, including private audience forums. It is off by default and has no effect without Premium.
 *   **Moderators of one client or course:** add a set with that audience's key plus **Moderate**, and map the moderators' role to it. They moderate only that audience's forums.
+
+## 9. Moving Topics (Premium)
+
+Moderators can move a topic, with all its replies, to another forum.
+
+1.  Navigate to the topic you want to move.
+2.  In the moderation section, choose the forum in the **Move to…** dropdown. It lists the other forums you moderate.
+3.  Click **Move Topic**. You are taken to the topic at its new address.
+
+Links to the topic's old address redirect to the new one. To move topics on a schedule, use **Inactive Topics** on the forum instead.

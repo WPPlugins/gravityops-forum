@@ -12,6 +12,7 @@ if ( !defined( 'ABSPATH' ) ) {
 /** Access sets. @var array $access_sets */
 /** Slug. @var string $addon_slug */
 /** Status preset for forums whose access set has audience keys, '' for none. @var string $private_status */
+/** Every forum, with id and label, for moving inactive topics (Premium). @var array $all_forums */
 // Sets with audience keys say so, so the effect of choosing one is visible.
 $access_labels = [];
 foreach ( $access_sets as $access_set ) {
@@ -112,6 +113,8 @@ foreach ( $access_sets as $set ) {
                 <label for="gofrm_forum_topics_per_page">Topics Per Page:</label><br>
                 <input id="gofrm_forum_topics_per_page" type="number" name="topics_per_page" value="20" min="1" step="1" style="width:25%;"/>
             </div>
+            <?php 
+?>
             <button type="submit" class="button button-primary">Save Forum</button>
             <button type="button" class="button gofrm-toggle-target" data-target="#gofrm-add-forum-form">Cancel</button>
         </form>
@@ -279,6 +282,8 @@ if ( empty( $forums ) ) {
         echo esc_attr( $forum->topics_per_page ?? 20 );
         ?>" min="1" step="1" style="width:25%;"/>
                                 </div>
+                                <?php 
+        ?>
                                 <button type="submit" class="button button-primary">Update Forum</button>
                                 <button type="button" class="button gofrm-toggle-target" data-target="#gofrm-edit-forum-<?php 
         echo (int) $forum->id;

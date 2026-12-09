@@ -39,6 +39,17 @@ final class CatalogCache {
 	}
 
 	/**
+	 * Remove a shared value.
+	 *
+	 * @param string $name Cache key suffix.
+	 * @return bool
+	 */
+	public function delete( $name ): bool {
+		$key = 'gravityops_catalog_' . $name . '_v1';
+		return is_multisite() ? delete_site_option( $key ) : delete_option( $key );
+	}
+
+	/**
 	 * Obtain one atomic lease from the network main site's unique option key.
 	 *
 	 * @return string Owner token, or empty when another refresh holds the lease.

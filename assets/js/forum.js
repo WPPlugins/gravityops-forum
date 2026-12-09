@@ -125,6 +125,46 @@ jQuery(document).ready(function ($) {
 		});
 	});
 
+	// Move a topic to another forum
+	$('.gofrm-move-topic').on('click', function (e) {
+		e.preventDefault();
+		const $btn = $(this);
+		const $target = $btn
+			.closest('.gofrm-move-topic-controls')
+			.find('.gofrm-move-topic-target');
+		const targetForumId = $target.val();
+
+		if (!targetForumId) {
+			// eslint-disable-next-line no-alert -- Intentional error feedback.
+			window.alert('Choose a forum to move the topic to.');
+			return;
+		}
+
+		const payload = {
+			action: 'gofrm_moderate_topic',
+			nonce: gofrmFrontend.nonce,
+			moderate_action: 'move',
+			topic_id: $btn.data('topic-id'),
+			target_forum_id: targetForumId,
+		};
+
+		$btn.prop('disabled', true).css('opacity', '0.5');
+
+		$.post(gofrmFrontend.ajaxUrl, payload, function (response) {
+			if (response.success && response.data.redirect) {
+				window.location.href = response.data.redirect;
+			} else {
+				// eslint-disable-next-line no-alert -- Intentional error feedback.
+				window.alert('Error: ' + response.data);
+				$btn.prop('disabled', false).css('opacity', '1');
+			}
+		}).fail(function () {
+			// eslint-disable-next-line no-alert -- Intentional error feedback.
+			window.alert('AJAX error');
+			$btn.prop('disabled', false).css('opacity', '1');
+		});
+	});
+
 	// Reply Moderation
 	$('.gofrm-moderate-reply').on('click', function (e) {
 		e.preventDefault();

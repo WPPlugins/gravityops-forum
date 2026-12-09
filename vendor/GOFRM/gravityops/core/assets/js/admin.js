@@ -71,6 +71,52 @@
 		}
 	}
 
+	// Blocks the whole screen while a plugin is updated, activated or deactivated.
+	// A request that boots while WordPress is still replacing a plugin's files
+	// loads a half-written copy and can fatal, so nothing else may start meanwhile.
+	let dashboardBusy = false;
+
+	function warnBeforeLeaving(e) {
+		e.preventDefault();
+		e.returnValue = '';
+	}
+
+	function setDashboardBusy(isBusy, label) {
+		dashboardBusy = isBusy;
+		let overlay = qs('.gops-busy-overlay');
+		if (isBusy) {
+			if (!overlay) {
+				overlay = document.createElement('div');
+				overlay.className = 'gops-busy-overlay';
+				overlay.setAttribute('role', 'status');
+				overlay.setAttribute('aria-live', 'polite');
+				const box = document.createElement('div');
+				box.className = 'gops-busy-overlay__box';
+				const spinner = document.createElement('span');
+				spinner.className = 'gops-spinner gops-busy-overlay__spinner';
+				const text = document.createElement('p');
+				text.className = 'gops-busy-overlay__label';
+				const hint = document.createElement('p');
+				hint.className = 'gops-busy-overlay__hint';
+				hint.textContent =
+					'Please stay on this page until it finishes.';
+				box.appendChild(spinner);
+				box.appendChild(text);
+				box.appendChild(hint);
+				overlay.appendChild(box);
+				document.body.appendChild(overlay);
+			}
+			qs('.gops-busy-overlay__label', overlay).textContent =
+				label || 'Working…';
+			window.addEventListener('beforeunload', warnBeforeLeaving);
+		} else {
+			if (overlay) {
+				overlay.remove();
+			}
+			window.removeEventListener('beforeunload', warnBeforeLeaving);
+		}
+	}
+
 	function ajaxRequest(action, data) {
 		const cfg = getAdminConfig();
 		const url = cfg.ajaxUrl || window.ajaxurl || '';
@@ -813,6 +859,11 @@
 		e.preventDefault();
 		e.stopPropagation();
 
+		// The overlay stops the mouse; this also stops keyboard activation.
+		if (dashboardBusy) {
+			return;
+		}
+
 		if (action === 'load-catalog') {
 			setButtonLoading(btn, true);
 			ajaxRequest('gops_check_suite_updates', { manual: '1' })
@@ -966,6 +1017,13 @@
 		}
 
 		setButtonLoading(btn, true);
+		const busyLabels = {
+			update: 'Updating plugin…',
+			'update-all': 'Updating plugins…',
+			activate: 'Activating plugin…',
+			deactivate: 'Deactivating plugin…',
+		};
+		setDashboardBusy(true, busyLabels[action]);
 
 		request
 			.done(function (resp) {
@@ -1025,6 +1083,7 @@
 				});
 				setButtonLoading(btn, false);
 				if (inFlightSlugs.size === 0) {
+					setDashboardBusy(false);
 					triggerBackgroundRefresh();
 				}
 			});

@@ -48,6 +48,31 @@ final class Schema {
 	}
 
 	/**
+	 * Require the declared keys and drop fields this client does not know.
+	 *
+	 * The service may add public catalog fields after this client shipped. Signatures cover the raw
+	 * payload bytes before decoding, so dropping an unknown field never changes what was
+	 * authenticated; known fields are still required and validated strictly by the caller.
+	 *
+	 * @param mixed    $value    Remote catalog object.
+	 * @param string[] $keys     Required keys.
+	 * @param string   $path     Safe diagnostic location.
+	 * @param string[] $optional Known keys that may be absent.
+	 * @return array Only the known keys, in their original order.
+	 */
+	public static function known( $value, $keys, $path, $optional = [] ): array {
+		if ( ! is_array( $value ) ) {
+			self::fail( $path, 'must be an object' );
+		}
+		foreach ( $keys as $key ) {
+			if ( ! array_key_exists( $key, $value ) ) {
+				self::fail( $path, 'has missing fields' );
+			}
+		}
+		return array_intersect_key( $value, array_flip( array_merge( $keys, $optional ) ) );
+	}
+
+	/**
 	 * Require bounded UTF-8 plain text.
 	 *
 	 * @param mixed  $value Value.

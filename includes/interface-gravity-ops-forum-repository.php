@@ -362,6 +362,15 @@ interface Gravity_Ops_Forum_Repository {
 	public function lock_topic( $topic_id, $is_locked = true, $locked_by_moderator = false );
 
 	/**
+	 * Move a topic and its replies to another forum.
+	 *
+	 * @param int $topic_id The topic ID.
+	 * @param int $forum_id The forum to move it to.
+	 * @return bool Whether the topic was moved.
+	 */
+	public function move_topic( $topic_id, $forum_id );
+
+	/**
 	 * Sticky a topic.
 	 *
 	 * @param int  $topic_id  The topic ID.

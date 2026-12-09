@@ -159,6 +159,8 @@ if ( gravityops_forum_can( 'moderate', $forum_id ) ) {
     ?>">
                 Edit Topic
             </button>
+            <?php 
+    ?>
         </div>
     <?php 
 }

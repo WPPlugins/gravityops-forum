@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -42,6 +42,7 @@ GravityOps Forum is a community forum built on Gravity Forms for site owners who
 * Follow forums and topics, "My Subscriptions" on the profile page
 * "New Forum Topic" and "New Forum Reply" notification events with forum merge tags
 * Gravity Flow "Create Forum Entity" step, for approval before posting
+* Close inactive topics and move them to an archive forum automatically, and move a topic to another forum from the topic page
 
 **Documentation and support:**
 
@@ -71,6 +72,7 @@ GravityOps Forum requires Gravity Forms. It does not use bbPress, wpForo or Budd
 * **Private audiences (Premium):** give an access set audience keys to make forums private to one client, course, or group, and mark staff moderator sets "Applies to all forums" so they reach every private forum. The `gofrm/create-private-forum` ability creates the role, access set, and private forum in one step.
 * **Following and notifications (Premium):** members follow forums and topics, new topic authors follow their topic automatically, and Gravity Forms notifications can be sent on new topics and replies using forum merge tags.
 * **Gravity Flow (Premium):** a "Create Forum Entity" workflow step, so a post can be approved before it appears.
+* **Inactive topics (Premium):** each forum can close topics after a number of days and move them, with their replies, to another forum such as an archive. Days count from the latest post or from when the topic was started. Sticky topics are left alone, reopening a topic restarts its days, and links to a moved topic's old address redirect. Moderators can also move a topic by hand from the topic page.
 * **Template overrides (paid plans):** copy `archive-forum.php`, `single-forum.php`, `single-topic.php`, `profile.php`, or `public-profile.php` into a `gravityops-forum` folder in your theme to change the markup.
 
 == Installation ==
@@ -102,7 +104,7 @@ Yes. The forum's markup uses `gofrm-` classes, and its colors, borders, radius, 
 There is no dedicated GravityView integration, but topics and replies are standard Gravity Forms entries, so you can list or search them in a GravityView View like any other entries. A View uses its own visibility settings, not the forum's access sets, so check what it shows before publishing it.
 
 = What's in Premium? =
-Every paid plan (Pro, Premium and Agency) adds nested forums, extra form fields displayed in posts, theme template overrides, and choosing which user each imported author's posts belong to. The Premium and Agency plans also add Gravity Forms feeds with conditional logic for posting and accounts, private audiences, several forms per board or forum, following forums and topics with email notifications, and a Gravity Flow step for approving posts. See the lists above.
+Every paid plan (Pro, Premium and Agency) adds nested forums, extra form fields displayed in posts, theme template overrides, and choosing which user each imported author's posts belong to. The Premium and Agency plans also add Gravity Forms feeds with conditional logic for posting and accounts, private audiences, several forms per board or forum, following forums and topics with email notifications, a Gravity Flow step for approving posts, and closing and archiving inactive topics automatically. See the lists above.
 
 == Screenshots ==
 1. Forum index built on Gravity Forms with boards and forums.
@@ -132,6 +134,13 @@ The plugin connects to outside services only in these cases:
 BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). TrustedLogin: [Authorized User Terms](https://www.trustedlogin.com/authorized-user-terms/), [Privacy Policy](https://www.trustedlogin.com/privacy-policy/). Freemius: [Terms](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/).
 
 == Changelog ==
+
+= 1.3.3 | Dec 9, 2026 =
+- Premium: forums can now close inactive topics automatically and move them, with their replies, to another forum such as an archive. Choose the number of days for each, and whether they count from the latest post or from when the topic was started. Sticky topics are left alone, and reopening a closed topic starts its days again.
+- Premium: moderators can move a topic to another forum they moderate from the topic page.
+- Links to a topic that moved to another forum now take visitors to its new address instead of a "Page not found" page.
+- Removed a premium-only check that was left in the free version. Nothing changes in how either version works.
+- Updated the GravityOps shared library: updating a plugin from the GravityOps dashboard now shows the maintenance page while files are replaced, so other requests do not fail mid-update, and Update All clears the notices of plugins it updated and names any it could not update. The product catalog also rejects outdated signing keys on every site, and seasonal offer notices display with their intended styling.
 
 = 1.3.2 | Nov 29, 2026 =
 - Fixed Pro sites showing no topic, reply, login or registration forms. Forms mapped on the Forms tab now work on every paid plan.
@@ -168,12 +177,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Turned on affiliate program support in the licensing system, so the Affiliation page works as intended.
 - Rewrote the plugin description, FAQ and tags for WordPress.org, and added screenshots.
 - Updated the GravityOps shared library: the one-time request to rate the plugin can now also appear after two weeks of use, not only after heavy use. Dismissing it still stops it for good.
-
-= 1.2.0 | Nov 10, 2026 =
-- Added a setting for the forum hub's meta description. Leave it empty to keep the automatic description.
-- Forum pages now load with the correct page context, and missing or private content returns a proper "not found" page. Trashed and spam posts are hidden everywhere, and topics only load under the forum they belong to.
-- Profile pages have their own title and are kept out of search engines.
-- Fixed login and registration forms sometimes showing the default Gravity Forms message instead of the forum's confirmation.
-- New how-to questions now point to the GravityOps Help community.
-- Added an External services section to this readme describing when the plugin connects to outside services.
-- Updated the GravityOps shared library: the GravityOps dashboard now gets its product list, categories, links and announcements from BrightLeaf Digital's signed online catalog, so new tools appear without a plugin update. Free versions offer an optional GravityOps Weekly newsletter signup, seasonal offers can appear on the plugin's settings screen, and updating from the dashboard keeps a network-activated plugin network-active.

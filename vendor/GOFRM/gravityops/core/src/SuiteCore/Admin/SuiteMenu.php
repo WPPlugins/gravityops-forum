@@ -959,8 +959,8 @@ class SuiteMenu {
     /**
      * Restore a plugin's activation after an upgrade.
      *
-     * Plugin_Upgrader::upgrade() deactivates an active plugin before replacing it, which for a
-     * network-activated plugin removes the network activation. Re-activating it on the current
+     * The upgrader can leave an updated plugin inactive (Plugin_Upgrader::upgrade() deactivates it
+     * first), which for a network-activated plugin removes the network activation. Re-activating it on the current
      * site only would leave every other site in the network without it.
      *
      * @param string $plugin_file        Plugin basename.
@@ -1102,13 +1102,18 @@ class SuiteMenu {
         require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
         require_once ABSPATH . 'wp-admin/includes/class-plugin-upgrader.php';
 
+        // bulk_upgrade() even for one plugin, as core's own update button does: unlike upgrade(),
+        // it puts the site in maintenance mode while an active (or multisite) plugin's files are
+        // replaced, so no other request can load a half-written copy and fatal.
         $upgrader = new Plugin_Upgrader( new Automatic_Upgrader_Skin() );
-        $result   = $upgrader->upgrade( $plugin_file, [ 'clear_update_cache' => false ] );
+        $results  = $upgrader->bulk_upgrade( [ $plugin_file ], [ 'clear_update_cache' => false ] );
+        $result   = is_array( $results ) ? ( $results[ $plugin_file ] ?? null ) : null;
 
         if ( is_wp_error( $result ) ) {
             wp_send_json_error( [ 'message' => $result->get_error_message() ], 500 );
         }
-        if ( true !== $result ) {
+        // A successful update returns the install details; true means nothing was installed.
+        if ( ! is_array( $result ) ) {
             wp_send_json_error( [ 'message' => 'Plugin update failed.' ], 500 );
         }
 
@@ -1136,6 +1141,38 @@ class SuiteMenu {
                 'updatable_count' => $updatable_count,
             ]
         );
+    }
+
+    /**
+     * Split Plugin_Upgrader::bulk_upgrade() results into installed updates and errors.
+     *
+     * A plugin's result is the install-details array when its update was installed, true when
+     * there was nothing to install, a WP_Error when it failed, and false or null when the
+     * upgrader stopped without saying why.
+     *
+     * @param mixed $results           Return value of bulk_upgrade().
+     * @param array $installed_plugins get_plugins() from before the update, for plugin names.
+     * @return array{0: string[], 1: string[]} Updated plugin files, then error messages.
+     */
+    private function summarize_bulk_results( $results, array $installed_plugins ): array {
+        $updated = [];
+        $errors  = [];
+        if ( ! is_array( $results ) ) {
+            return [ $updated, $errors ];
+        }
+
+        foreach ( $results as $file => $res ) {
+            if ( is_array( $res ) ) {
+                $updated[] = $file;
+            } elseif ( is_wp_error( $res ) ) {
+                $errors[] = $res->get_error_message();
+            } elseif ( true !== $res ) {
+                $name     = $installed_plugins[ $file ]['Name'] ?? $file;
+                $errors[] = $name . ' could not be updated.';
+            }
+        }
+
+        return [ $updated, $errors ];
     }
 
     /**
@@ -1200,14 +1237,7 @@ class SuiteMenu {
             $this->restore_activation( $file, in_array( $file, $active_before, true ), in_array( $file, $network_active_before, true ) );
         }
 
-        $successful_updates = [];
-        if ( is_array( $result ) ) {
-            foreach ( $result as $file => $res ) {
-                if ( true === $res ) {
-                    $successful_updates[] = $file;
-                }
-            }
-        }
+        [ $successful_updates, $errors ] = $this->summarize_bulk_results( $result, $installed_plugins );
 
         wp_clean_plugins_cache();
         $installed_plugins = get_plugins();
@@ -1224,15 +1254,6 @@ class SuiteMenu {
                 continue;
             }
             $tiles[ $item['slug'] ] = $this->build_tile_html( $item );
-        }
-
-        $errors = [];
-        if ( is_array( $result ) ) {
-            foreach ( $result as $res ) {
-                if ( is_wp_error( $res ) ) {
-                    $errors[] = $res->get_error_message();
-                }
-            }
         }
 
         $message = empty( $errors ) ? 'Updates complete.' : 'Some updates failed.';

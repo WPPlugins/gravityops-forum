@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitb28f60cd92d9bb2dee5638c7dd34596e
+class ComposerStaticInit507d99ac5bad30d4c1013d5f04ad6903
 {
     public static $files = array (
         '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
@@ -31,13 +31,14 @@ class ComposerStaticInitb28f60cd92d9bb2dee5638c7dd34596e
         'Gravity_Ops_Forum_Shortcodes' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-shortcodes.php',
         'Gravity_Ops_Forum_Sitemap_Provider' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-sitemap-provider.php',
         'Gravity_Ops_Forum_Subscriptions' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-subscriptions.php',
+        'Gravity_Ops_Forum_Topic_Lifecycle' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-topic-lifecycle.php',
         'Gravity_Ops_Forum_Yoast_Sitemap_Provider' => __DIR__ . '/../..' . '/includes/class-gravity-ops-forum-yoast-sitemap-provider.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInitb28f60cd92d9bb2dee5638c7dd34596e::$classMap;
+            $loader->classMap = ComposerStaticInit507d99ac5bad30d4c1013d5f04ad6903::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -2,9 +2,9 @@
   'root' => 
   array (
     'name' => 'gravityops/forum',
-    'pretty_version' => 'v1.3.2',
-    'version' => '1.3.2.0',
-    'reference' => '4db409e9458811c730d9b388e97cd968440df5e9',
+    'pretty_version' => 'v1.3.3',
+    'version' => '1.3.3.0',
+    'reference' => '4bf1654c04bede8b1d510d2316a7ca36ef30fb81',
     'type' => 'library',
     'install_path' => __DIR__ . '/../',
     'aliases' => 
@@ -28,9 +28,9 @@
     ),
     'gravityops/core' => 
     array (
-      'pretty_version' => '2.2.7',
-      'version' => '2.2.7.0',
-      'reference' => '508afec73f347f6e93ce884bb448bf9583933315',
+      'pretty_version' => '2.2.9',
+      'version' => '2.2.9.0',
+      'reference' => 'f05a57ad5fb5ebe6ac9a2e55e83e8b3447dc8f69',
       'type' => 'library',
       'install_path' => __DIR__ . '/../gravityops/core',
       'aliases' => 
@@ -40,9 +40,9 @@
     ),
     'league/commonmark' => 
     array (
-      'pretty_version' => '2.10.10',
-      'version' => '2.10.10.0',
-      'reference' => '3e956235b26ea34ea721a302e27eae9a32cb9ef0',
+      'pretty_version' => '2.10.11',
+      'version' => '2.10.11.0',
+      'reference' => '6b3e51fc89ef73ae5f0178ebe4e426492c230c07',
       'type' => 'library',
       'install_path' => __DIR__ . '/../league/commonmark',
       'aliases' => 

@@ -26,11 +26,27 @@ final class CatalogSignatureVerifier {
 	const MAX_KEY_LIFETIME = 3650 * 86400;
 
 	/**
+	 * Lowest online-key version this release accepts, even on a site with no catalog history.
+	 *
+	 * Raise it to the current live version after a rotation that revokes an exposed key, so new
+	 * installs and sites that cleared their catalog refuse the revoked certificate too. Sites also
+	 * persist the highest version they have seen (CatalogClient::key_floor()), which only rises.
+	 */
+	const MIN_KEY_VERSION = 1;
+
+	/**
 	 * Root ID to base64 Ed25519 public key, supplied locally.
 	 *
 	 * @var array
 	 */
 	private $roots;
+
+	/**
+	 * Lowest accepted online-key version; never below MIN_KEY_VERSION.
+	 *
+	 * @var int
+	 */
+	private $minimum_key_version;
 
 	/**
 	 * Avoid repeating expensive signature checks within one request.
@@ -43,9 +59,11 @@ final class CatalogSignatureVerifier {
 	 * Trust is injected locally, never taken from the signed envelope itself.
 	 *
 	 * @param array $roots Pinned public keys.
+	 * @param int   $minimum_key_version Optional higher minimum; it can only raise MIN_KEY_VERSION.
 	 */
-	public function __construct( $roots ) {
-		$this->roots = is_array( $roots ) ? $roots : [];
+	public function __construct( $roots, $minimum_key_version = self::MIN_KEY_VERSION ) {
+		$this->roots               = is_array( $roots ) ? $roots : [];
+		$this->minimum_key_version = max( self::MIN_KEY_VERSION, is_int( $minimum_key_version ) ? $minimum_key_version : 0 );
 	}
 
 	/**
@@ -119,6 +137,9 @@ final class CatalogSignatureVerifier {
 		Schema::keys( $key, [ 'purpose', 'version', 'issued_at', 'expires_at', 'key_id', 'public_key' ], 'catalog.signing_key' );
 		if ( 'gravityops-catalog-key' !== $key['purpose'] || ! is_int( $key['version'] ) || $key['version'] < 1 || ! is_string( $key['key_id'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]{0,39}$/D', $key['key_id'] ) ) {
 			Schema::fail( 'catalog.signing_key', 'has an invalid purpose or identity' );
+		}
+		if ( $key['version'] < $this->minimum_key_version ) {
+			Schema::fail( 'catalog.signing_key', 'has a revoked key version' );
 		}
 		$this->decode( $key['public_key'], 32, 32 );
 		$this->window( $key, self::MAX_KEY_LIFETIME );
