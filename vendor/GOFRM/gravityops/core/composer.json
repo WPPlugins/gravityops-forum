@@ -20,5 +20,28 @@
     "psr-4": {
       "GravityOps\\Core\\Tests\\": "tests/"
     }
+  },
+  "config": {
+    "platform": {
+      "php": "7.4.33"
+    }
+  },
+  "scripts": {
+    "test": [
+      "@test:php",
+      "@test:js"
+    ],
+    "test:php": "phpunit",
+    "test:js": "node --test \"tests/js/*Test.js\"",
+    "test:php74": "docker run --rm -v \"$PWD\":/app -w /app --user \"$(id -u):$(id -g)\" --entrypoint php wordpress:cli-php7.4 vendor/bin/phpunit",
+    "test:matrix": [
+      "@test",
+      "@test:php74"
+    ]
+  },
+  "scripts-descriptions": {
+    "test": "Run the PHP and JavaScript suites on this machine's PHP.",
+    "test:php74": "Run the PHP suite on PHP 7.4 in Docker (wordpress:cli-php7.4); core must stay 7.4-compatible.",
+    "test:matrix": "Run everything on this machine's PHP and on PHP 7.4. The release gate runs this."
   }
 }

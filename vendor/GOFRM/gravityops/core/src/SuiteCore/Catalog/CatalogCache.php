@@ -122,4 +122,24 @@ final class CatalogCache {
 		wp_cache_delete( $key, 'options' );
 		return 1 === $deleted;
 	}
+
+	/**
+	 * Remove the refresh lease from the network main site. For a suite-wide uninstall.
+	 *
+	 * @return void
+	 */
+	public function delete_lock(): void {
+		$switched = is_multisite() && get_current_blog_id() !== get_main_site_id();
+		if ( $switched ) {
+			switch_to_blog( get_main_site_id() );
+		}
+		try {
+			delete_option( 'gravityops_catalog_refresh_lock_v1' );
+			delete_site_transient( 'gravityops_catalog_refresh_lock_v1' );
+		} finally {
+			if ( $switched ) {
+				restore_current_blog();
+			}
+		}
+	}
 }

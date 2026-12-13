@@ -5,6 +5,7 @@
 
 namespace GOFRM\GravityOps\Core\SuiteCore\Admin;
 
+use GOFRM\GravityOps\Core\SuiteCore\InstalledPlugins;
 use GOFRM\GravityOps\Core\SuiteCore\Updates\FreemiusUpdateProvider;
 use Throwable;
 
@@ -98,10 +99,7 @@ final class CampaignNotice {
 		if ( ! $rules ) {
 			return false;
 		}
-		if ( ! function_exists( 'get_plugins' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-		$installed = get_plugins();
+		$installed = InstalledPlugins::all();
 		$provider  = new FreemiusUpdateProvider();
 		foreach ( $this->core->catalog()->all() as $product ) {
 			foreach ( $product['variants'] as $variant ) {
@@ -211,5 +209,23 @@ final class CampaignNotice {
 			}
 		}
 		wp_send_json_error( [ 'message' => 'This campaign is unavailable.' ], 403 );
+	}
+
+	/**
+	 * Remove every user's campaign dismissals. For a suite-wide uninstall.
+	 *
+	 * One meta key per campaign, so the keys are looked up first; there are only as many as
+	 * campaigns ever shown.
+	 *
+	 * @return void
+	 */
+	public static function uninstall() {
+		global $wpdb;
+		$keys = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time uninstall lookup of core's own meta keys.
+			$wpdb->prepare( "SELECT DISTINCT meta_key FROM $wpdb->usermeta WHERE meta_key LIKE %s", $wpdb->esc_like( 'gravityops_campaign_dismissed_v1_' ) . '%' )
+		);
+		foreach ( (array) $keys as $key ) {
+			delete_metadata( 'user', 0, (string) $key, '', true );
+		}
 	}
 }

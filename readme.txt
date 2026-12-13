@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.3
+Stable tag: 1.3.4
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -135,6 +135,10 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.4 | Dec 13, 2026 =
+- Fixed a fatal error that could stop the plugin from loading on PHP 8.0 and 8.1 because a bundled library required PHP 8.2. Every release is now checked against the plugin's minimum PHP version.
+- Updated the GravityOps shared library to 2.3.0: if a plugin update leaves GravityOps plugins inactive, the dashboard offers to turn them back on, for the whole network or for the sites they were active on; the data GravityOps plugins share is removed when the last of them is uninstalled; and dashboard actions keep working while GravityOps plugins with different library versions are installed side by side.
+
 = 1.3.3 | Dec 9, 2026 =
 - Premium: forums can now close inactive topics automatically and move them, with their replies, to another forum such as an archive. Choose the number of days for each, and whether they count from the latest post or from when the topic was started. Sticky topics are left alone, and reopening a closed topic starts its days again.
 - Premium: moderators can move a topic to another forum they moderate from the topic page.
@@ -168,12 +172,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Topic links that name only the topic no longer show "Page not found".
 - Developers: custom forum repository classes must add the new repository interface methods for access sets and feed-created topics and replies.
 - Updated the GravityOps shared library: the optional feedback survey also reaches administrators on sites without Gravity Forms, dashboard actions show a readable message if something fails, and a warning on GravityOps admin pages is fixed.
-
-= 1.2.1 | Nov 15, 2026 =
-- The forum index now says "1 topic" instead of "1 topics".
-- The Access tab now lists role names such as Subscriber, Editor and Anonymous (Visitor) instead of internal role IDs.
-- Deleting a site on a multisite network now removes that site's forum tables.
-- Uninstalling the plugin now also removes the review request's saved settings.
-- Turned on affiliate program support in the licensing system, so the Affiliation page works as intended.
-- Rewrote the plugin description, FAQ and tags for WordPress.org, and added screenshots.
-- Updated the GravityOps shared library: the one-time request to rate the plugin can now also appear after two weeks of use, not only after heavy use. Dismissing it still stops it for good.

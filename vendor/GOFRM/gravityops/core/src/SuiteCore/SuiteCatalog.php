@@ -24,6 +24,20 @@ class SuiteCatalog {
 	private $client;
 
 	/**
+	 * Filtered view computed earlier in this request.
+	 *
+	 * @var array|null
+	 */
+	private $view = null;
+
+	/**
+	 * Inputs the stored view was computed from.
+	 *
+	 * @var string
+	 */
+	private $view_key = '';
+
+	/**
 	 * Compose without network access or hooks before provider election.
 	 *
 	 * @param CatalogClient $client Optional client.
@@ -60,10 +74,7 @@ class SuiteCatalog {
 					return true;
 				}
 				if ( null === $installed ) {
-					if ( ! function_exists( 'get_plugins' ) ) {
-						require_once ABSPATH . 'wp-admin/includes/plugin.php';
-					}
-					$installed = get_plugins();
+					$installed = InstalledPlugins::all();
 				}
 				foreach ( $product['variants'] as $variant ) {
 					if ( isset( $installed[ $variant['plugin_file'] ] ) ) {
@@ -106,11 +117,47 @@ class SuiteCatalog {
 	}
 
 	/**
-	 * Apply local filters to a working copy, retaining the accepted original.
+	 * Return the filtered view of the accepted snapshot, once per request.
 	 *
 	 * @return array
 	 */
 	private function view(): array {
+		// all(), find() and suite() are called many times per admin request, and every call used
+		// to re-verify the signed snapshot and re-run the local filters. Reuse the result until
+		// one of its inputs changes: the stored snapshot, the filters' callbacks, or the blog.
+		$key = $this->view_key();
+		if ( null !== $this->view && $key === $this->view_key ) {
+			return $this->view;
+		}
+		$this->view = $this->compute_view();
+		// Keyed after computing: a first read may refresh, which replaces the stored snapshot.
+		$this->view_key = $this->view_key();
+		return $this->view;
+	}
+
+	/**
+	 * Identify everything the filtered view depends on.
+	 *
+	 * @return string
+	 */
+	private function view_key(): string {
+		global $wp_filter;
+		$key = get_current_blog_id() . '|' . $this->client->fingerprint();
+		foreach ( [ 'gravityops_suite_catalog_suite', 'gravityops_suite_catalog_products' ] as $hook ) {
+			$callbacks = isset( $wp_filter[ $hook ] ) && is_object( $wp_filter[ $hook ] ) && isset( $wp_filter[ $hook ]->callbacks ) ? $wp_filter[ $hook ]->callbacks : [];
+			foreach ( (array) $callbacks as $priority => $registered ) {
+				$key .= '|' . $hook . '@' . $priority . ':' . implode( ',', array_keys( (array) $registered ) );
+			}
+		}
+		return $key;
+	}
+
+	/**
+	 * Apply local filters to a working copy, retaining the accepted original.
+	 *
+	 * @return array
+	 */
+	private function compute_view(): array {
 		$snapshot = $this->client->snapshot();
 		if ( ! $snapshot ) {
 			return [];

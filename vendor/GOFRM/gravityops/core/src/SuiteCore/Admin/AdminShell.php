@@ -549,6 +549,7 @@ class AdminShell {
         $html .= '<input type="hidden" name="gops_feed_slug" value="' . esc_attr( $feed_slug ) . '">';
         $html .= '<input type="hidden" name="gops_capability" value="' . esc_attr( $capability ) . '">';
         $html .= '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( $toggle_action . '_' . $feed_id ) ) . '">';
+        $html .= '<input type="hidden" name="' . esc_attr( SuiteCore::AJAX_VERSION_PARAM ) . '" value="' . esc_attr( SuiteCore::VERSION ) . '">';
         $html .= '<input type="hidden" name="_gops_ajax_nonce" value="' . esc_attr( wp_create_nonce( $this->feed_toggle_ajax_nonce_action( $feed_id, $feed_slug, $capability ) ) ) . '">';
         $html .= '<button class="' . esc_attr( $class ) . '" type="submit">' . esc_html( $label ) . '</button>';
         $html .= '</form>';
@@ -1232,7 +1233,7 @@ class AdminShell {
         $hide_header = ! empty( $args['hide_header'] );
 
         // Always render full wrapper + header here; notices will be relocated via JS beneath the header.
-        echo '<div class="wrap gops-admin' . ( $hide_header ? ' gops-hide-header' : '' ) . '" data-gops-nonce="' . esc_attr( wp_create_nonce( 'gops_admin' ) ) . '" data-gops-ajax="' . esc_attr( admin_url( 'admin-ajax.php' ) ) . '">';
+        echo '<div class="wrap gops-admin' . ( $hide_header ? ' gops-hide-header' : '' ) . '" data-gops-nonce="' . esc_attr( wp_create_nonce( 'gops_admin' ) ) . '" data-gops-ajax="' . esc_attr( admin_url( 'admin-ajax.php' ) ) . '" data-gops-core-version="' . esc_attr( SuiteCore::VERSION ) . '">';
         if ( ! $hide_header ) {
             $this->render_header_only( $args );
         }

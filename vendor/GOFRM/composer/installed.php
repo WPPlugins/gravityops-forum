@@ -2,9 +2,9 @@
   'root' => 
   array (
     'name' => 'gravityops/forum',
-    'pretty_version' => 'v1.3.3',
-    'version' => '1.3.3.0',
-    'reference' => '4bf1654c04bede8b1d510d2316a7ca36ef30fb81',
+    'pretty_version' => 'v1.3.4',
+    'version' => '1.3.4.0',
+    'reference' => '47c24412aa6d37da9c7344605ba0ad77a96532f7',
     'type' => 'library',
     'install_path' => __DIR__ . '/../',
     'aliases' => 
@@ -28,9 +28,9 @@
     ),
     'gravityops/core' => 
     array (
-      'pretty_version' => '2.2.9',
-      'version' => '2.2.9.0',
-      'reference' => 'f05a57ad5fb5ebe6ac9a2e55e83e8b3447dc8f69',
+      'pretty_version' => '2.3.0',
+      'version' => '2.3.0.0',
+      'reference' => '89411eba0967959334f0df329e4eb33524ca5fb1',
       'type' => 'library',
       'install_path' => __DIR__ . '/../gravityops/core',
       'aliases' => 
@@ -40,9 +40,9 @@
     ),
     'league/commonmark' => 
     array (
-      'pretty_version' => '2.10.11',
-      'version' => '2.10.11.0',
-      'reference' => '6b3e51fc89ef73ae5f0178ebe4e426492c230c07',
+      'pretty_version' => '2.10.12',
+      'version' => '2.10.12.0',
+      'reference' => 'a5f8f142e6c17e01da2a1df5b4da00488cc77f47',
       'type' => 'library',
       'install_path' => __DIR__ . '/../league/commonmark',
       'aliases' => 
@@ -64,9 +64,9 @@
     ),
     'nette/schema' => 
     array (
-      'pretty_version' => 'v1.4.0',
-      'version' => '1.4.0.0',
-      'reference' => 'af9fa8a86bfca9b02b10346220db26e62ef942ec',
+      'pretty_version' => 'v1.2.5',
+      'version' => '1.2.5.0',
+      'reference' => '0462f0166e823aad657c9224d0f849ecac1ba10a',
       'type' => 'library',
       'install_path' => __DIR__ . '/../nette/schema',
       'aliases' => 
@@ -76,9 +76,9 @@
     ),
     'nette/utils' => 
     array (
-      'pretty_version' => 'v4.1.6',
-      'version' => '4.1.6.0',
-      'reference' => '6bf24518accf32cf845bca305e0b92078700fd01',
+      'pretty_version' => 'v4.0.11',
+      'version' => '4.0.11.0',
+      'reference' => 'c9958d457077885860569245ffbf66f8131f36cb',
       'type' => 'library',
       'install_path' => __DIR__ . '/../nette/utils',
       'aliases' => 
@@ -100,9 +100,9 @@
     ),
     'symfony/deprecation-contracts' => 
     array (
-      'pretty_version' => 'v3.8.1',
-      'version' => '3.8.1.0',
-      'reference' => 'feb1edf4e546af3b85c5caebe8359a20db230ca3',
+      'pretty_version' => 'v2.5.4',
+      'version' => '2.5.4.0',
+      'reference' => '605389f2a7e5625f273b53960dc46aeaf9c62918',
       'type' => 'library',
       'install_path' => __DIR__ . '/../symfony/deprecation-contracts',
       'aliases' => 

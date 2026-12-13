@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit507d99ac5bad30d4c1013d5f04ad6903
+class ComposerStaticInit9a91640c281df476617773d9a8da0eb7
 {
     public static $files = array (
         '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
@@ -38,7 +38,7 @@ class ComposerStaticInit507d99ac5bad30d4c1013d5f04ad6903
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInit507d99ac5bad30d4c1013d5f04ad6903::$classMap;
+            $loader->classMap = ComposerStaticInit9a91640c281df476617773d9a8da0eb7::$classMap;
 
         }, null, ClassLoader::class);
     }

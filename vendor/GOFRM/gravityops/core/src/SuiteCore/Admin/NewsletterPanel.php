@@ -6,6 +6,7 @@
 namespace GOFRM\GravityOps\Core\SuiteCore\Admin;
 
 use GFCommon;
+use GOFRM\GravityOps\Core\SuiteCore\InstalledPlugins;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -66,10 +67,7 @@ final class NewsletterPanel {
 		if ( ! $product || ! in_array( $product['status'], [ 'published', 'retired' ], true ) ) {
 			return false;
 		}
-		if ( ! function_exists( 'get_plugins' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-		$installed   = get_plugins();
+		$installed   = InstalledPlugins::all();
 		$active_free = false;
 		foreach ( $product['variants'] as $variant ) {
 			$file = $variant['plugin_file'];
@@ -125,5 +123,14 @@ final class NewsletterPanel {
 			wp_send_json_error( [ 'message' => 'Could not save dismissal. Please try again.' ], 500 );
 		}
 		wp_send_json_success( [ 'message' => 'Newsletter panel dismissed.' ] );
+	}
+
+	/**
+	 * Remove every user's newsletter dismissal. For a suite-wide uninstall.
+	 *
+	 * @return void
+	 */
+	public static function uninstall() {
+		delete_metadata( 'user', 0, 'gravityops_newsletter_dismissed_v1', '', true );
 	}
 }

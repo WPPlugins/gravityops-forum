@@ -81,10 +81,12 @@ class AdminAssetHelper {
 					'gravityops-admin',
 					'gopsAdmin',
 					[
-						'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
-						'nonce'      => wp_create_nonce( 'gops_admin' ),
-						'baseUrl'    => admin_url( 'admin.php?page=gravity_ops' ),
-						'updatesUrl' => add_query_arg( 'gops_filter', 'updates', admin_url( 'admin.php?page=gravity_ops' ) ),
+						'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+						'nonce'       => wp_create_nonce( 'gops_admin' ),
+						// Sent back with each request so the copy that drew the page answers it.
+						'coreVersion' => SuiteCore::VERSION,
+						'baseUrl'     => admin_url( 'admin.php?page=gravity_ops' ),
+						'updatesUrl'  => add_query_arg( 'gops_filter', 'updates', admin_url( 'admin.php?page=gravity_ops' ) ),
 					]
 				);
 			}

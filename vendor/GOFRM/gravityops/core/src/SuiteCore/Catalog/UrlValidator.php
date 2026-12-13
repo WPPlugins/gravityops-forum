@@ -67,6 +67,10 @@ final class UrlValidator {
 	/**
 	 * Require the approved static directory and immutable filename convention.
 	 *
+	 * BLD served its uploads from /sites/6/ while it was a multisite subsite; since it moved to
+	 * its own site the files live without that segment, and the old URLs redirect. Both forms
+	 * are accepted so the catalog can move to the new URLs once older clients have updated.
+	 *
 	 * @param mixed  $value      URL.
 	 * @param string $product_id Product identity.
 	 * @param bool   $allow_empty      Whether an empty string is permitted.
@@ -74,7 +78,7 @@ final class UrlValidator {
 	 */
 	public function icon( $value, $product_id, $allow_empty ): string {
 		$url = $this->validate( $value, [ 'brightleafdigital.io' ], $product_id . '.icon_url', false, $allow_empty );
-		if ( '' !== $url && ! preg_match( '~^/wp-content/uploads/sites/6/gravityops/products/' . preg_quote( $product_id, '~' ) . '/icon-v[1-9][0-9]*\.svg$~D', wp_parse_url( $url, PHP_URL_PATH ) ) ) {
+		if ( '' !== $url && ! preg_match( '~^/wp-content/uploads/(?:sites/6/)?gravityops/products/' . preg_quote( $product_id, '~' ) . '/icon-v[1-9][0-9]*\.svg$~D', wp_parse_url( $url, PHP_URL_PATH ) ) ) {
 			Schema::fail( $product_id . '.icon_url', 'must use its revisioned static icon path' );
 		}
 		return $url;

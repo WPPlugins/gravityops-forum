@@ -15,6 +15,8 @@
 		if (root) {
 			fallback.nonce = root.getAttribute('data-gops-nonce') || '';
 			fallback.ajaxUrl = root.getAttribute('data-gops-ajax') || '';
+			fallback.coreVersion =
+				root.getAttribute('data-gops-core-version') || '';
 		}
 		return Object.assign({}, fallback, window.gopsAdmin || {});
 	}
@@ -131,6 +133,10 @@
 			},
 			data || {}
 		);
+		// Names the core version that drew this page, so the same copy answers the request.
+		if (cfg.coreVersion) {
+			payload.gops_core_version = cfg.coreVersion;
+		}
 		return jQuery.post(url, payload);
 	}
 
@@ -228,7 +234,26 @@
 			body: payload,
 		})
 			.then(function (response) {
-				return response.json();
+				// admin-ajax answers -1 for a failed nonce and an HTML page for a PHP fatal;
+				// neither is JSON, so read text and explain it instead of a parse error.
+				return response.text().then(function (text) {
+					let data = null;
+					try {
+						data = JSON.parse(text);
+					} catch (parseError) {
+						data = null;
+					}
+					// "-1" parses as a number, so require an object.
+					if (data && typeof data === 'object') {
+						return data;
+					}
+					throw new Error(
+						getAjaxErrorMessage(
+							{ responseText: text, status: response.status },
+							'The feed status could not be updated.'
+						)
+					);
+				});
 			})
 			.then(function (response) {
 				if (!response || !response.success) {
@@ -1066,16 +1091,10 @@
 				}
 			})
 			.fail(function (resp) {
-				let msg = 'Action failed.';
-				if (resp && resp.responseJSON && resp.responseJSON.data) {
-					msg = resp.responseJSON.data.message || msg;
-				} else if (resp && resp.responseText) {
-					msg =
-						resp.responseText.trim() === '-1'
-							? 'Security check failed. Refresh and try again.'
-							: resp.responseText;
-				}
-				showNotice('error', msg);
+				showNotice(
+					'error',
+					getAjaxErrorMessage(resp, 'Action failed.')
+				);
 			})
 			.always(function () {
 				actionSlugs.forEach(function (item) {
@@ -1315,6 +1334,9 @@ document.addEventListener('click', function (event) {
 		slug: notice.dataset.gopsCampaignSlug,
 		campaign: notice.dataset.gopsCampaign,
 	};
+	if (root.dataset.gopsCoreVersion) {
+		payload.gops_core_version = root.dataset.gopsCoreVersion;
+	}
 	const url = root.dataset.gopsAjax;
 	const status = notice.querySelector('.gops-campaign-status');
 	const showError = function (message) {
@@ -1391,6 +1413,9 @@ document.addEventListener('click', function (event) {
 		nonce: root.dataset.gopsNonce,
 		slug: panel.dataset.gopsNewsletterSlug,
 	};
+	if (root.dataset.gopsCoreVersion) {
+		payload.gops_core_version = root.dataset.gopsCoreVersion;
+	}
 	const url = root.dataset.gopsAjax;
 	if (!url) {
 		return;

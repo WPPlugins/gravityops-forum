@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInit0ea003e9775b15a64962574044d9ae7d
+class ComposerStaticInita929864f362964edd2ad3d8636ee17c9
 {
     public static $files = array (
         'aaf8029d4c24a163ec29888953a8eb3b' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -40,8 +40,7 @@ class ComposerStaticInit0ea003e9775b15a64962574044d9ae7d
         ),
         'GOFRM\\Nette\\' =>
         array (
-            0 => __DIR__ . '/..' . '/nette/schema/src',
-            1 => __DIR__ . '/..' . '/nette/utils/src',
+            0 => __DIR__ . '/..' . '/nette/utils/src',
         ),
         'GOFRM\\League\\Config\\' =>
         array (
@@ -97,12 +96,16 @@ class ComposerStaticInit0ea003e9775b15a64962574044d9ae7d
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\SuiteConfigValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/SuiteConfigValidator.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\UrlValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/UrlValidator.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Config' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Config.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Health\\CronHealth' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Health/CronHealth.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\InstalledPlugins' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/InstalledPlugins.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\SuiteCatalog' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/SuiteCatalog.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\SuiteCore' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/SuiteCore.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\SuitePlugins' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/SuitePlugins.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\FreemiusUpdateProvider' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/FreemiusUpdateProvider.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\NoUpdateProvider' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/NoUpdateProvider.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderInterface' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/UpdateProviderInterface.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderRegistry' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/UpdateProviderRegistry.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpgradeRecorder' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/UpgradeRecorder.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\WordPressOrgUpdateProvider' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Updates/WordPressOrgUpdateProvider.php',
         'GOFRM\\GravityOps\\Core\\Traits\\SingletonTrait' => __DIR__ . '/..' . '/gravityops/core/src/Traits/SingletonTrait.php',
         'GOFRM\\GravityOps\\Core\\Utils\\AssetHelper' => __DIR__ . '/..' . '/gravityops/core/src/Utils/AssetHelper.php',
@@ -441,23 +444,14 @@ class ComposerStaticInit0ea003e9775b15a64962574044d9ae7d
         'GOFRM\\Nette\\Schema\\Context' => __DIR__ . '/..' . '/nette/schema/src/Schema/Context.php',
         'GOFRM\\Nette\\Schema\\DynamicParameter' => __DIR__ . '/..' . '/nette/schema/src/Schema/DynamicParameter.php',
         'GOFRM\\Nette\\Schema\\Elements\\AnyOf' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/AnyOf.php',
-        'GOFRM\\Nette\\Schema\\Elements\\ArrayType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/ArrayType.php',
         'GOFRM\\Nette\\Schema\\Elements\\Base' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/Base.php',
-        'GOFRM\\Nette\\Schema\\Elements\\EnumType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/EnumType.php',
-        'GOFRM\\Nette\\Schema\\Elements\\NumberType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/NumberType.php',
-        'GOFRM\\Nette\\Schema\\Elements\\StringType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/StringType.php',
         'GOFRM\\Nette\\Schema\\Elements\\Structure' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/Structure.php',
-        'GOFRM\\Nette\\Schema\\Elements\\TupleType' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/TupleType.php',
         'GOFRM\\Nette\\Schema\\Elements\\Type' => __DIR__ . '/..' . '/nette/schema/src/Schema/Elements/Type.php',
         'GOFRM\\Nette\\Schema\\Expect' => __DIR__ . '/..' . '/nette/schema/src/Schema/Expect.php',
         'GOFRM\\Nette\\Schema\\Helpers' => __DIR__ . '/..' . '/nette/schema/src/Schema/Helpers.php',
-        'GOFRM\\Nette\\Schema\\JsonSchema' => __DIR__ . '/..' . '/nette/schema/src/Schema/JsonSchema.php',
-        'GOFRM\\Nette\\Schema\\Kind' => __DIR__ . '/..' . '/nette/schema/src/Schema/enums.php',
-        'GOFRM\\Nette\\Schema\\MergeMode' => __DIR__ . '/..' . '/nette/schema/src/Schema/enums.php',
         'GOFRM\\Nette\\Schema\\Message' => __DIR__ . '/..' . '/nette/schema/src/Schema/Message.php',
         'GOFRM\\Nette\\Schema\\Processor' => __DIR__ . '/..' . '/nette/schema/src/Schema/Processor.php',
         'GOFRM\\Nette\\Schema\\Schema' => __DIR__ . '/..' . '/nette/schema/src/Schema/Schema.php',
-        'GOFRM\\Nette\\Schema\\TypeExpression' => __DIR__ . '/..' . '/nette/schema/src/Schema/TypeExpression.php',
         'GOFRM\\Nette\\Schema\\ValidationException' => __DIR__ . '/..' . '/nette/schema/src/Schema/ValidationException.php',
         'GOFRM\\Nette\\ShouldNotHappenException' => __DIR__ . '/..' . '/nette/utils/src/exceptions.php',
         'GOFRM\\Nette\\SmartObject' => __DIR__ . '/..' . '/nette/utils/src/SmartObject.php',
@@ -469,7 +463,6 @@ class ComposerStaticInit0ea003e9775b15a64962574044d9ae7d
         'GOFRM\\Nette\\Utils\\AssertionException' => __DIR__ . '/..' . '/nette/utils/src/Utils/exceptions.php',
         'GOFRM\\Nette\\Utils\\Callback' => __DIR__ . '/..' . '/nette/utils/src/Utils/Callback.php',
         'GOFRM\\Nette\\Utils\\DateTime' => __DIR__ . '/..' . '/nette/utils/src/Utils/DateTime.php',
-        'GOFRM\\Nette\\Utils\\DateTimeImmutable' => __DIR__ . '/..' . '/nette/utils/src/Utils/DateTimeImmutable.php',
         'GOFRM\\Nette\\Utils\\FileInfo' => __DIR__ . '/..' . '/nette/utils/src/Utils/FileInfo.php',
         'GOFRM\\Nette\\Utils\\FileSystem' => __DIR__ . '/..' . '/nette/utils/src/Utils/FileSystem.php',
         'GOFRM\\Nette\\Utils\\Finder' => __DIR__ . '/..' . '/nette/utils/src/Utils/Finder.php',
@@ -486,9 +479,6 @@ class ComposerStaticInit0ea003e9775b15a64962574044d9ae7d
         'GOFRM\\Nette\\Utils\\JsonException' => __DIR__ . '/..' . '/nette/utils/src/Utils/exceptions.php',
         'GOFRM\\Nette\\Utils\\ObjectHelpers' => __DIR__ . '/..' . '/nette/utils/src/Utils/ObjectHelpers.php',
         'GOFRM\\Nette\\Utils\\Paginator' => __DIR__ . '/..' . '/nette/utils/src/Utils/Paginator.php',
-        'GOFRM\\Nette\\Utils\\Process' => __DIR__ . '/..' . '/nette/utils/src/Utils/Process.php',
-        'GOFRM\\Nette\\Utils\\ProcessFailedException' => __DIR__ . '/..' . '/nette/utils/src/Utils/exceptions.php',
-        'GOFRM\\Nette\\Utils\\ProcessTimeoutException' => __DIR__ . '/..' . '/nette/utils/src/Utils/exceptions.php',
         'GOFRM\\Nette\\Utils\\Random' => __DIR__ . '/..' . '/nette/utils/src/Utils/Random.php',
         'GOFRM\\Nette\\Utils\\Reflection' => __DIR__ . '/..' . '/nette/utils/src/Utils/Reflection.php',
         'GOFRM\\Nette\\Utils\\ReflectionMethod' => __DIR__ . '/..' . '/nette/utils/src/Utils/ReflectionMethod.php',
@@ -530,9 +520,9 @@ class ComposerStaticInit0ea003e9775b15a64962574044d9ae7d
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit0ea003e9775b15a64962574044d9ae7d::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit0ea003e9775b15a64962574044d9ae7d::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit0ea003e9775b15a64962574044d9ae7d::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita929864f362964edd2ad3d8636ee17c9::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita929864f362964edd2ad3d8636ee17c9::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInita929864f362964edd2ad3d8636ee17c9::$classMap;
 
         }, null, ClassLoader::class);
     }

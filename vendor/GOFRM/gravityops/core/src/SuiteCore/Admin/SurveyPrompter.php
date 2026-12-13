@@ -520,4 +520,13 @@ class SurveyPrompter {
 
 		return $choices[ $recommend ] ?? '';
 	}
+
+	/**
+	 * Remove the shared survey state on the current site. For a suite-wide uninstall.
+	 *
+	 * @return void
+	 */
+	public static function uninstall_site() {
+		delete_option( self::OPTION_NAME );
+	}
 }

@@ -7,8 +7,11 @@ use GOFRM\GravityOps\Core\SuiteCore\Admin\ReviewPrompter;
 use GOFRM\GravityOps\Core\SuiteCore\Admin\SuiteMenu;
 use GOFRM\GravityOps\Core\SuiteCore\Admin\SurveyPrompter;
 use GOFRM\GravityOps\Core\SuiteCore\Admin\TrustedLogin;
+use GOFRM\GravityOps\Core\SuiteCore\Health\CronHealth;
+use GOFRM\GravityOps\Core\SuiteCore\Updates\UpgradeRecorder;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionProperty;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -19,9 +22,27 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SuiteCore {
 
-	public const VERSION = '2.2.9';
+	public const VERSION = '2.3.0';
 
 	private const STATE_KEY = 'gravityops_suite_core_state';
+
+	/**
+	 * Priority on plugins_loaded at which the provider boots.
+	 */
+	private const BOOT_PRIORITY = 20;
+
+	/**
+	 * Request parameter the admin UI uses to name the core version that drew the page.
+	 */
+	public const AJAX_VERSION_PARAM = 'gops_core_version';
+
+	/**
+	 * First core release that honours AJAX_VERSION_PARAM.
+	 *
+	 * Older copies elect by version alone, so they must never count as the copy that drew the
+	 * page: they would win only when they load first, and their boot strips newer copies' hooks.
+	 */
+	private const AJAX_VERSION_GUARD_SINCE = '2.3.0';
 
 	/**
 	 * Local singleton instance (per loaded copy).
@@ -89,9 +110,19 @@ class SuiteCore {
 	/**
 	 * Flag indicating whether the admin shell has been booted.
 	 *
+	 * Older copies read this by reflection to tell whether a provider has booted, so keep
+	 * the name.
+	 *
 	 * @var bool
 	 */
 	private bool $did_boot = false;
+
+	/**
+	 * Whether this copy has registered before in this request.
+	 *
+	 * @var bool
+	 */
+	private bool $did_register = false;
 
 	/**
 	 * Base URL for plugin assets.
@@ -120,10 +151,33 @@ class SuiteCore {
 	 */
 	public static function register( array $args = [] ) {
 		$instance = self::local_instance();
+		if ( ! $instance->did_register ) {
+			$instance->did_register = true;
+			$instance->maybe_warn_late_registration();
+		}
 		$instance->register_plugin( $args );
 		$instance->maybe_set_provider( $args );
 		$instance->register_boot_hook();
 		return self::instance();
+	}
+
+	/**
+	 * Suite-wide uninstall: call from a plugin's own uninstall routine.
+	 *
+	 * Removes the data every suite plugin shares (catalog, update recorder, cron health) only
+	 * when the plugin being uninstalled is the last suite plugin installed; otherwise does
+	 * nothing. Safe to call from any copy and when no copy has booted, as during WordPress's
+	 * uninstall request. Pass the plugin's basename, e.g. plugin_basename( __FILE__ ). Only
+	 * WordPress's uninstall of that plugin counts (uninstall.php, register_uninstall_hook() or
+	 * Freemius after_uninstall); a Gravity Forms add-on uninstalled from its Uninstall tab keeps
+	 * the shared data, because its plugin is still installed.
+	 *
+	 * @param string $plugin_file Basename of the plugin being uninstalled.
+	 *
+	 * @return bool Whether the shared data was removed.
+	 */
+	public static function uninstall( $plugin_file ) {
+		return SuitePlugins::uninstall_if_last( $plugin_file );
 	}
 
 	/**
@@ -332,6 +386,30 @@ class SuiteCore {
 	}
 
 	/**
+	 * Tell an administrator when no copy managed to boot.
+	 *
+	 * Runs on admin notices, after plugins_loaded has finished (including the PHP_INT_MAX
+	 * retry). Only one copy prints it.
+	 *
+	 * @return void
+	 */
+	public function maybe_render_load_failure_notice() {
+		$state = &self::state();
+		if ( ! empty( $state['load_failure_notice'] ) || ! did_action( 'plugins_loaded' ) || self::provider_booted( $state ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		$state['load_failure_notice'] = true;
+		?>
+		<div class="notice notice-error">
+			<p><strong>GravityOps did not load correctly.</strong> The shared GravityOps library never started in this request, so GravityOps plugin pages and settings may be missing. Deactivate and reactivate your GravityOps plugins. If this keeps happening, contact BrightLeaf Digital support.</p>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Boot the admin shell once.
 	 *
 	 * @return void
@@ -341,7 +419,23 @@ class SuiteCore {
 			return;
 		}
 		$this->inherit_loaded_registrations();
+		$state                   = &self::state();
+		$state['booted']         = true;
+		$state['booted_version'] = self::VERSION;
 		$this->catalog->boot();
+		$catalog = $this->catalog;
+		( new UpgradeRecorder(
+			static function () use ( $catalog ) {
+				$files = [];
+				foreach ( $catalog->all() as $product ) {
+					foreach ( $product['variants'] ?? [] as $variant ) {
+						$files[] = $variant['plugin_file'] ?? '';
+					}
+				}
+				return $files;
+			}
+		) )->boot();
+		( new CronHealth() )->boot();
 		$this->shell->boot();
 		$this->suite_menu->register_ajax_handlers();
 		if ( is_admin() ) {
@@ -369,25 +463,30 @@ class SuiteCore {
 	}
 
 	/**
-	 * Set this instance as the provider if it has the best version.
+	 * Set this instance as the provider if it has the best version, until a provider boots.
+	 *
+	 * The newest copy wins while plugins register. Once a copy has booted it stays the
+	 * provider for the rest of the request: a later copy's pages and config reach it through
+	 * register()'s return value and the shared config state, and nothing has to be unhooked.
 	 *
 	 * @param array $args Registration metadata.
 	 *
 	 * @return void
 	 */
 	private function maybe_set_provider( $args ) {
-		$state           = &self::state();
-		$current_version = isset( $state['provider_version'] ) ? (string) $state['provider_version'] : '';
-		$is_better       = ( '' === $current_version ) || version_compare( self::VERSION, $current_version, '>' );
+		$state = &self::state();
+		if ( self::provider_booted( $state ) ) {
+			return;
+		}
 
-		if ( ! $is_better ) {
+		$current_version = isset( $state['provider_version'] ) ? (string) $state['provider_version'] : '';
+		if ( ! self::outranks( self::VERSION, $current_version ) ) {
 			return;
 		}
 
 		$previous = $state['provider'] ?? null;
 		if ( is_object( $previous ) && $previous !== $this && method_exists( $previous, 'shell' ) ) {
 			$this->shell->inherit_registrations( $previous->shell() );
-			$this->retire_provider_hooks( $previous );
 		}
 		$this->inherit_loaded_registrations();
 		$state['provider']         = $this;
@@ -429,40 +528,126 @@ class SuiteCore {
 			$instance = $property->getValue();
 			if ( is_object( $instance ) && $instance !== $this && method_exists( $instance, 'shell' ) ) {
 				$this->shell->inherit_registrations( $instance->shell() );
-				$this->retire_provider_hooks( $instance );
 			}
 		}
 	}
 
 	/**
-	 * Remove superseded library callbacks when a newer copy arrives after boot.
+	 * Whether a candidate version should replace the current provider's.
 	 *
-	 * @param object $previous Previously elected provider.
-	 * @return void
+	 * Normally the newer version wins. An AJAX request from a GravityOps admin page names the
+	 * core version that drew the page; copies at or below that version are preferred, so the
+	 * copy that rendered the page answers it even if a newer copy has since been installed
+	 * (for example, another plugin updated in a second tab). If no loaded copy is at or below
+	 * it, the newest still wins, so the request is always answered. Copies older than
+	 * AJAX_VERSION_GUARD_SINCE never fit, since they do not take part in this negotiation.
+	 *
+	 * @param string $candidate Version of the registering copy.
+	 * @param string $current   Version of the current provider, or ''.
+	 *
+	 * @return bool
 	 */
-	private function retire_provider_hooks( $previous ) {
-		if ( ! did_action( 'plugins_loaded' ) ) {
-			return;
+	private static function outranks( $candidate, $current ) {
+		if ( '' === $current ) {
+			return true;
 		}
-		global $wp_filter;
-		$class  = get_class( $previous );
-		$suffix = implode( '\\', array_slice( explode( '\\', self::class ), -2 ) );
-		if ( ! preg_match( '/' . preg_quote( $suffix, '/' ) . '$/D', $class ) ) {
-			return;
-		}
-		$prefix = substr( $class, 0, -strlen( $suffix ) );
-		foreach ( $wp_filter ?? [] as $hook => $registry ) {
-			foreach ( $registry->callbacks ?? [] as $priority => $callbacks ) {
-				foreach ( $callbacks as $registration ) {
-					$callback = $registration['function'] ?? null;
-					$target   = is_array( $callback ) ? ( $callback[0] ?? null ) : null;
-					$target   = is_object( $target ) ? get_class( $target ) : $target;
-					if ( is_string( $target ) && 0 === strncmp( $target, $prefix, strlen( $prefix ) ) ) {
-						remove_filter( $hook, $callback, $priority );
-					}
-				}
+		$page = self::ajax_page_version();
+		if ( '' !== $page ) {
+			$candidate_fits = self::fits_page( $candidate, $page );
+			$current_fits   = self::fits_page( $current, $page );
+			if ( $candidate_fits !== $current_fits ) {
+				return $candidate_fits;
 			}
 		}
+		return version_compare( $candidate, $current, '>' );
+	}
+
+	/**
+	 * Whether a copy may answer for a page drawn by the given core version.
+	 *
+	 * @param string $version Version of the copy.
+	 * @param string $page    Version that drew the page.
+	 *
+	 * @return bool
+	 */
+	private static function fits_page( $version, $page ) {
+		return version_compare( $version, self::AJAX_VERSION_GUARD_SINCE, '>=' ) && version_compare( $version, $page, '<=' );
+	}
+
+	/**
+	 * Core version that drew the admin page sending this AJAX request, or ''.
+	 *
+	 * Only chooses which copy answers; the handler still verifies the nonce and capability.
+	 *
+	 * @return string
+	 */
+	private static function ajax_page_version() {
+		if ( ! function_exists( 'wp_doing_ajax' ) || ! wp_doing_ajax() ) {
+			return '';
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only routing hint; each handler verifies its own nonce.
+		$action  = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+		$version = isset( $_REQUEST[ self::AJAX_VERSION_PARAM ] ) ? sanitize_text_field( wp_unslash( $_REQUEST[ self::AJAX_VERSION_PARAM ] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( 0 !== strpos( $action, 'gops_' ) || ! preg_match( '/^\d+\.\d+\.\d+$/D', $version ) ) {
+			return '';
+		}
+		return $version;
+	}
+
+	/**
+	 * Whether the elected provider has booted in this request.
+	 *
+	 * Copies from this release on record it in the shared state; older copies only set their
+	 * own private did_boot flag, so read that when the state is silent.
+	 *
+	 * @param array $state Shared state.
+	 *
+	 * @return bool
+	 */
+	private static function provider_booted( $state ) {
+		if ( ! empty( $state['booted'] ) ) {
+			return true;
+		}
+		$provider = $state['provider'] ?? null;
+		if ( ! is_object( $provider ) ) {
+			return false;
+		}
+		try {
+			$property = new ReflectionProperty( get_class( $provider ), 'did_boot' );
+		} catch ( ReflectionException $error ) {
+			unset( $error );
+			return false;
+		}
+		$property->setAccessible( true );
+		return (bool) $property->getValue( $provider );
+	}
+
+	/**
+	 * Flag a copy that registers after the provider booted; it will never be used.
+	 *
+	 * WordPress itself loads plugin files late when it activates a plugin or runs an
+	 * uninstall, which is not a mistake. The notice waits for shutdown so it cannot break
+	 * headers when WP_DEBUG_DISPLAY is on.
+	 *
+	 * @return void
+	 */
+	private function maybe_warn_late_registration() {
+		if ( ! self::provider_booted( self::state() ) || defined( 'WP_SANDBOX_SCRAPING' ) || did_action( 'pre_uninstall_plugin' ) ) {
+			return;
+		}
+		$message = sprintf(
+			'GravityOps core %s (%s) registered after the suite booted, so this copy is never used. Call SuiteCore::register() on plugins_loaded before priority %d.',
+			self::VERSION,
+			self::class,
+			self::BOOT_PRIORITY
+		);
+		add_action(
+			'shutdown',
+			static function () use ( $message ) {
+				_doing_it_wrong( 'SuiteCore::register', esc_html( $message ), esc_html( self::VERSION ) );
+			}
+		);
 	}
 
 	/**
@@ -476,13 +661,19 @@ class SuiteCore {
 		}
 		$this->boot_hook_registered = true;
 
+		add_action( 'admin_notices', [ $this, 'maybe_render_load_failure_notice' ] );
+		add_action( 'network_admin_notices', [ $this, 'maybe_render_load_failure_notice' ] );
+
 		$has_run_already = did_action( 'plugins_loaded' ) && ! doing_action( 'plugins_loaded' );
 		if ( $has_run_already ) {
 			$this->maybe_boot();
 			return;
 		}
 
-		add_action( 'plugins_loaded', [ $this, 'maybe_boot' ], 20 );
+		add_action( 'plugins_loaded', [ $this, 'maybe_boot' ], self::BOOT_PRIORITY );
+		// WordPress core bug #64653 can skip a plugins_loaded callback when another plugin
+		// removes itself from the hook mid-iteration. Retry last; maybe_boot() is idempotent.
+		add_action( 'plugins_loaded', [ $this, 'maybe_boot' ], PHP_INT_MAX );
 	}
 
 	/**

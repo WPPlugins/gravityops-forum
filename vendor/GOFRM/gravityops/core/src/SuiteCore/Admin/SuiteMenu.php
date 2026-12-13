@@ -4,6 +4,7 @@ namespace GOFRM\GravityOps\Core\SuiteCore\Admin;
 
 use Automatic_Upgrader_Skin;
 use GFCommon;
+use GOFRM\GravityOps\Core\SuiteCore\InstalledPlugins;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 use Plugin_Upgrader;
 use Throwable;
@@ -344,11 +345,7 @@ class SuiteMenu {
         $items = $this->core->catalog()->all();
 
         // Gather WP plugin data.
-        if ( ! function_exists( 'get_plugins' ) ) {
-            require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-
-        $installed_plugins = get_plugins();
+        $installed_plugins = InstalledPlugins::all();
 
         // Use cached update data for the initial load to speed up the page.
         // A background AJAX refresh will follow.
@@ -383,7 +380,7 @@ class SuiteMenu {
         ];
 
         ?>
-        <div class="wrap gops-admin" data-gops-refresh="<?php echo $needs_consent ? '0' : '1'; ?>" data-gops-nonce="<?php echo esc_attr( wp_create_nonce( 'gops_admin' ) ); ?>" data-gops-ajax="<?php echo esc_attr( admin_url( 'admin-ajax.php' ) ); ?>">
+        <div class="wrap gops-admin" data-gops-refresh="<?php echo $needs_consent ? '0' : '1'; ?>" data-gops-nonce="<?php echo esc_attr( wp_create_nonce( 'gops_admin' ) ); ?>" data-gops-ajax="<?php echo esc_attr( admin_url( 'admin-ajax.php' ) ); ?>" data-gops-core-version="<?= esc_attr( SuiteCore::VERSION ); ?>">
             <div class="gops-header-wrapper">
                 <img class="gops-header-icon" src="<?php echo esc_url( $this->get_icon() ); ?>" alt="" width="80" height="80" />
                 <header class="gops-header">
@@ -551,7 +548,7 @@ class SuiteMenu {
             return '';
         }
 
-        $fs = ( new FreemiusUpdateProvider() )->instance( $plugin_file, get_plugins() );
+        $fs = ( new FreemiusUpdateProvider() )->instance( $plugin_file, InstalledPlugins::all() );
         if ( ! is_object( $fs ) || ! method_exists( $fs, 'has_any_active_valid_license' ) || ! method_exists( $fs, 'is_trial' ) ) {
             return '';
         }
@@ -596,7 +593,7 @@ class SuiteMenu {
             return '';
         }
 
-        $fs = ( new FreemiusUpdateProvider() )->instance( $plugin_file, get_plugins() );
+        $fs = ( new FreemiusUpdateProvider() )->instance( $plugin_file, InstalledPlugins::all() );
         if ( ! is_object( $fs ) || ! method_exists( $fs, 'is_registered' ) || ! method_exists( $fs, 'get_activation_url' ) ) {
             return '';
         }
@@ -660,10 +657,7 @@ class SuiteMenu {
      * @return array Update response array from the update transient.
      */
     private function refresh_updates_for_active_plugins( array $items ): array {
-        if ( ! function_exists( 'get_plugins' ) ) {
-            require_once ABSPATH . 'wp-admin/includes/plugin.php';
-        }
-        $installed_plugins = get_plugins();
+        $installed_plugins = InstalledPlugins::all();
         $expired           = $this->expire_lagging_wporg_updates( $items, $installed_plugins );
         ( new UpdateProviderRegistry() )->refresh( $items, $installed_plugins );
         if ( $expired ) {
@@ -1029,7 +1023,7 @@ class SuiteMenu {
         }
 
         $items                                       = $this->core->catalog()->all();
-        $installed_plugins                           = function_exists( 'get_plugins' ) ? get_plugins() : [];
+        $installed_plugins                           = InstalledPlugins::all();
         $update_transient                            = get_site_transient( 'update_plugins' );
         $update_response                             = ( is_object( $update_transient ) && isset( $update_transient->response ) && is_array( $update_transient->response ) ) ? $update_transient->response : [];
         [ $items, $updates_count, $updatable_count ] = $this->hydrate_items_with_state( $items, $installed_plugins, $update_response );
@@ -1078,7 +1072,7 @@ class SuiteMenu {
         $was_network_active = $this->is_network_active( $plugin_file );
 
         $items             = $this->core->catalog()->all();
-        $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
+        $installed_plugins = InstalledPlugins::all();
 
         foreach ( $items as $item ) {
             $upgrade_url = $this->get_update_upgrade_url( $item, $plugin_file );
@@ -1120,7 +1114,8 @@ class SuiteMenu {
         $this->restore_activation( $plugin_file, $was_active, $was_network_active );
 
         wp_clean_plugins_cache();
-        $installed_plugins = function_exists( 'get_plugins' ) ? get_plugins() : [];
+        InstalledPlugins::flush();
+        $installed_plugins = InstalledPlugins::all();
         $this->clear_update_entries( [ $plugin_file ], $installed_plugins );
         $update_transient                            = get_site_transient( 'update_plugins' );
         $update_response                             = ( is_object( $update_transient ) && isset( $update_transient->response ) && is_array( $update_transient->response ) ) ? $update_transient->response : [];
@@ -1187,12 +1182,8 @@ class SuiteMenu {
             wp_send_json_error( [ 'message' => 'You do not have permission to update plugins.' ], 403 );
         }
 
-        if ( ! function_exists( 'get_plugins' ) ) {
-            require_once ABSPATH . 'wp-admin/includes/plugin.php';
-        }
-
         $items                                       = $this->core->catalog()->all();
-        $installed_plugins                           = get_plugins();
+        $installed_plugins                           = InstalledPlugins::all();
         $update_transient                            = get_site_transient( 'update_plugins' );
         $update_response                             = ( is_object( $update_transient ) && isset( $update_transient->response ) && is_array( $update_transient->response ) ) ? $update_transient->response : [];
         [ $items, $updates_count, $updatable_count ] = $this->hydrate_items_with_state( $items, $installed_plugins, $update_response );
@@ -1240,7 +1231,8 @@ class SuiteMenu {
         [ $successful_updates, $errors ] = $this->summarize_bulk_results( $result, $installed_plugins );
 
         wp_clean_plugins_cache();
-        $installed_plugins = get_plugins();
+        InstalledPlugins::flush();
+        $installed_plugins = InstalledPlugins::all();
         if ( ! empty( $successful_updates ) ) {
             $this->clear_update_entries( $successful_updates, $installed_plugins );
         }
@@ -1376,11 +1368,8 @@ class SuiteMenu {
         if ( ! $item || ! in_array( $item['status'] ?? '', [ 'published', 'retired' ], true ) ) {
             return '';
         }
-        if ( ! function_exists( 'get_plugins' ) ) {
-            require_once ABSPATH . 'wp-admin/includes/plugin.php';
-        }
         $count = 0;
-        $item  = $this->apply_plugin_state( $item, get_plugins(), [], $count );
+        $item  = $this->apply_plugin_state( $item, InstalledPlugins::all(), [], $count );
         return $item['plugin_file_action'];
     }
 
@@ -1393,10 +1382,7 @@ class SuiteMenu {
      * @return array
      */
     private function refresh_payload( $items, $updates, $filter = 'all' ) {
-        if ( ! function_exists( 'get_plugins' ) ) {
-            require_once ABSPATH . 'wp-admin/includes/plugin.php';
-        }
-        [ $items, $count, $updatable ] = $this->hydrate_items_with_state( $items, get_plugins(), $updates );
+        [ $items, $count, $updatable ] = $this->hydrate_items_with_state( $items, InstalledPlugins::all(), $updates );
         $tiles                         = [];
         $visible                       = [];
         $categories                    = [];

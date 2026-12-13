@@ -186,7 +186,19 @@ final class CatalogClient {
 	}
 
 	/**
-	 * Read an accepted snapshot and refresh only where the context permits it.
+	 * Identify the stored snapshot and key floor without verifying them.
+	 *
+	 * Cheap enough to call on every read: callers use it to tell whether a view they computed
+	 * earlier in the request is still current.
+	 *
+	 * @return string
+	 */
+	public function fingerprint(): string {
+		return md5( serialize( [ $this->cache->get( 'snapshot', [] ), $this->cache->get( 'key_floor', 0 ) ] ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Hashed only, never unserialized.
+	}
+
+	/**
+	 * Return the accepted snapshot, refreshing on first use when permitted.
 	 *
 	 * @return array
 	 */
@@ -280,6 +292,19 @@ final class CatalogClient {
 		}
 		delete_site_option( self::CONSENT_OPTION );
 		delete_site_transient( 'gravityops_catalog_retry_backoff_v1' );
+		$cache->delete_lock();
+		self::uninstall_site();
+	}
+
+	/**
+	 * Remove the catalog refresh event from the current site's cron.
+	 *
+	 * A refresh is scheduled on whichever site's request found the catalog stale, so a
+	 * multisite cleanup calls this on every site.
+	 *
+	 * @return void
+	 */
+	public static function uninstall_site(): void {
 		wp_clear_scheduled_hook( 'gravityops_catalog_refresh' );
 	}
 

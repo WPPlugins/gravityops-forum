@@ -11,7 +11,11 @@
 // Functions and constants
 
 namespace {
-if(!defined('FILTER_VALIDATE_BOOL') && defined('GOFRM_FILTER_VALIDATE_BOOL')) {
+if(!defined('GravityOps\Core\Tests\Unit\DISABLE_WP_CRON') && defined('GOFRM_DISABLE_WP_CRON')) {
+    define('GravityOps\Core\Tests\Unit\DISABLE_WP_CRON', GOFRM_DISABLE_WP_CRON);
+}if(!defined('GravityOps\Core\Tests\Unit\WP_UNINSTALL_PLUGIN') && defined('GOFRM_WP_UNINSTALL_PLUGIN')) {
+    define('GravityOps\Core\Tests\Unit\WP_UNINSTALL_PLUGIN', GOFRM_WP_UNINSTALL_PLUGIN);
+}if(!defined('FILTER_VALIDATE_BOOL') && defined('GOFRM_FILTER_VALIDATE_BOOL')) {
     define('FILTER_VALIDATE_BOOL', GOFRM_FILTER_VALIDATE_BOOL);
 }    if(!function_exists('\\trigger_deprecation')){
         function trigger_deprecation(...$args) {
@@ -267,6 +271,20 @@ namespace GOFRM {
     'namespace' => 'GravityOps\\Core\\SuiteCore',
     'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Config',
   ),
+  'GravityOps\\Core\\SuiteCore\\Health\\CronHealth' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CronHealth',
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Health',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Health\\CronHealth',
+  ),
+  'GravityOps\\Core\\SuiteCore\\InstalledPlugins' => 
+  array (
+    'type' => 'class',
+    'classname' => 'InstalledPlugins',
+    'namespace' => 'GravityOps\\Core\\SuiteCore',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\InstalledPlugins',
+  ),
   'GravityOps\\Core\\SuiteCore\\SuiteCatalog' => 
   array (
     'type' => 'class',
@@ -280,6 +298,13 @@ namespace GOFRM {
     'classname' => 'SuiteCore',
     'namespace' => 'GravityOps\\Core\\SuiteCore',
     'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\SuiteCore',
+  ),
+  'GravityOps\\Core\\SuiteCore\\SuitePlugins' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SuitePlugins',
+    'namespace' => 'GravityOps\\Core\\SuiteCore',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\SuitePlugins',
   ),
   'GravityOps\\Core\\SuiteCore\\Updates\\FreemiusUpdateProvider' => 
   array (
@@ -302,6 +327,13 @@ namespace GOFRM {
     'namespace' => 'GravityOps\\Core\\SuiteCore\\Updates',
     'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpdateProviderRegistry',
   ),
+  'GravityOps\\Core\\SuiteCore\\Updates\\UpgradeRecorder' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UpgradeRecorder',
+    'namespace' => 'GravityOps\\Core\\SuiteCore\\Updates',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\Updates\\UpgradeRecorder',
+  ),
   'GravityOps\\Core\\SuiteCore\\Updates\\WordPressOrgUpdateProvider' => 
   array (
     'type' => 'class',
@@ -316,6 +348,13 @@ namespace GOFRM {
     'namespace' => 'GravityOps\\Core\\Utils',
     'concrete' => 'GOFRM\\GravityOps\\Core\\Utils\\AssetHelper',
   ),
+  'GravityOps\\Core\\Tests\\FlushInstalledPlugins' => 
+  array (
+    'type' => 'class',
+    'classname' => 'FlushInstalledPlugins',
+    'namespace' => 'GravityOps\\Core\\Tests',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\FlushInstalledPlugins',
+  ),
   'GravityOps\\Core\\Tests\\Unit\\SampleAbilities' => 
   array (
     'type' => 'class',
@@ -329,6 +368,13 @@ namespace GOFRM {
     'classname' => 'AbilityRegistrarTest',
     'namespace' => 'GravityOps\\Core\\Tests\\Unit',
     'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\AbilityRegistrarTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\AdminAjaxGuardsTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'AdminAjaxGuardsTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\AdminAjaxGuardsTest',
   ),
   'GravityOps\\Core\\Tests\\Unit\\CampaignNoticeTest' => 
   array (
@@ -372,6 +418,27 @@ namespace GOFRM {
     'namespace' => 'GravityOps\\Core\\Tests\\Unit',
     'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CatalogValidatorTest',
   ),
+  'GravityOps\\Core\\Tests\\Unit\\CronHealthTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'CronHealthTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\CronHealthTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\HiddenPageTitleTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'HiddenPageTitleTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\HiddenPageTitleTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\InstalledPluginsTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'InstalledPluginsTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\InstalledPluginsTest',
+  ),
   'GravityOps\\Core\\Tests\\Unit\\NewsletterPanelTest' => 
   array (
     'type' => 'class',
@@ -379,12 +446,61 @@ namespace GOFRM {
     'namespace' => 'GravityOps\\Core\\Tests\\Unit',
     'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\NewsletterPanelTest',
   ),
+  'GravityOps\\Core\\Tests\\Unit\\ProductRegistryValidatorTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'ProductRegistryValidatorTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\ProductRegistryValidatorTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\SchemaTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SchemaTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\SchemaTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\SettingsFormTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SettingsFormTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\SettingsFormTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\SuiteConfigValidatorTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SuiteConfigValidatorTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\SuiteConfigValidatorTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\SuitePluginsTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SuitePluginsTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\SuitePluginsTest',
+  ),
   'GravityOps\\Core\\Tests\\Unit\\UpdateProvidersTest' => 
   array (
     'type' => 'class',
     'classname' => 'UpdateProvidersTest',
     'namespace' => 'GravityOps\\Core\\Tests\\Unit',
     'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\UpdateProvidersTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\UpgradeRecorderTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UpgradeRecorderTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\UpgradeRecorderTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\UrlValidatorTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'UrlValidatorTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\UrlValidatorTest',
   ),
   'GravityOps\\Core\\Tests\\Unit\\AdminShellFeedsTest' => 
   array (
@@ -420,6 +536,13 @@ namespace GOFRM {
     'classname' => 'SuiteMenuUpdatesTest',
     'namespace' => 'GravityOps\\Core\\Tests\\Unit',
     'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\SuiteMenuUpdatesTest',
+  ),
+  'GravityOps\\Core\\Tests\\Integration\\SuiteCoreElectionTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'SuiteCoreElectionTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Integration',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Integration\\SuiteCoreElectionTest',
   ),
   'League\\CommonMark\\CommonMarkConverter' => 
   array (
@@ -2283,47 +2406,12 @@ namespace GOFRM {
     'namespace' => 'Nette\\Schema\\Elements',
     'concrete' => 'GOFRM\\Nette\\Schema\\Elements\\AnyOf',
   ),
-  'Nette\\Schema\\Elements\\ArrayType' => 
-  array (
-    'type' => 'class',
-    'classname' => 'ArrayType',
-    'namespace' => 'Nette\\Schema\\Elements',
-    'concrete' => 'GOFRM\\Nette\\Schema\\Elements\\ArrayType',
-  ),
-  'Nette\\Schema\\Elements\\EnumType' => 
-  array (
-    'type' => 'class',
-    'classname' => 'EnumType',
-    'namespace' => 'Nette\\Schema\\Elements',
-    'concrete' => 'GOFRM\\Nette\\Schema\\Elements\\EnumType',
-  ),
-  'Nette\\Schema\\Elements\\NumberType' => 
-  array (
-    'type' => 'class',
-    'classname' => 'NumberType',
-    'namespace' => 'Nette\\Schema\\Elements',
-    'concrete' => 'GOFRM\\Nette\\Schema\\Elements\\NumberType',
-  ),
-  'Nette\\Schema\\Elements\\StringType' => 
-  array (
-    'type' => 'class',
-    'classname' => 'StringType',
-    'namespace' => 'Nette\\Schema\\Elements',
-    'concrete' => 'GOFRM\\Nette\\Schema\\Elements\\StringType',
-  ),
   'Nette\\Schema\\Elements\\Structure' => 
   array (
     'type' => 'class',
     'classname' => 'Structure',
     'namespace' => 'Nette\\Schema\\Elements',
     'concrete' => 'GOFRM\\Nette\\Schema\\Elements\\Structure',
-  ),
-  'Nette\\Schema\\Elements\\TupleType' => 
-  array (
-    'type' => 'class',
-    'classname' => 'TupleType',
-    'namespace' => 'Nette\\Schema\\Elements',
-    'concrete' => 'GOFRM\\Nette\\Schema\\Elements\\TupleType',
   ),
   'Nette\\Schema\\Elements\\Type' => 
   array (
@@ -2346,13 +2434,6 @@ namespace GOFRM {
     'namespace' => 'Nette\\Schema',
     'concrete' => 'GOFRM\\Nette\\Schema\\Helpers',
   ),
-  'Nette\\Schema\\JsonSchema' => 
-  array (
-    'type' => 'class',
-    'classname' => 'JsonSchema',
-    'namespace' => 'Nette\\Schema',
-    'concrete' => 'GOFRM\\Nette\\Schema\\JsonSchema',
-  ),
   'Nette\\Schema\\Message' => 
   array (
     'type' => 'class',
@@ -2366,13 +2447,6 @@ namespace GOFRM {
     'classname' => 'Processor',
     'namespace' => 'Nette\\Schema',
     'concrete' => 'GOFRM\\Nette\\Schema\\Processor',
-  ),
-  'Nette\\Schema\\TypeExpression' => 
-  array (
-    'type' => 'class',
-    'classname' => 'TypeExpression',
-    'namespace' => 'Nette\\Schema',
-    'concrete' => 'GOFRM\\Nette\\Schema\\TypeExpression',
   ),
   'Nette\\Schema\\ValidationException' => 
   array (
@@ -2429,13 +2503,6 @@ namespace GOFRM {
     'classname' => 'DateTime',
     'namespace' => 'Nette\\Utils',
     'concrete' => 'GOFRM\\Nette\\Utils\\DateTime',
-  ),
-  'Nette\\Utils\\DateTimeImmutable' => 
-  array (
-    'type' => 'class',
-    'classname' => 'DateTimeImmutable',
-    'namespace' => 'Nette\\Utils',
-    'concrete' => 'GOFRM\\Nette\\Utils\\DateTimeImmutable',
   ),
   'Nette\\Utils\\FileInfo' => 
   array (
@@ -2528,13 +2595,6 @@ namespace GOFRM {
     'namespace' => 'Nette\\Utils',
     'concrete' => 'GOFRM\\Nette\\Utils\\Paginator',
   ),
-  'Nette\\Utils\\Process' => 
-  array (
-    'type' => 'class',
-    'classname' => 'Process',
-    'namespace' => 'Nette\\Utils',
-    'concrete' => 'GOFRM\\Nette\\Utils\\Process',
-  ),
   'Nette\\Utils\\Random' => 
   array (
     'type' => 'class',
@@ -2611,20 +2671,6 @@ namespace GOFRM {
     'classname' => 'AssertionException',
     'namespace' => 'Nette\\Utils',
     'concrete' => 'GOFRM\\Nette\\Utils\\AssertionException',
-  ),
-  'Nette\\Utils\\ProcessFailedException' => 
-  array (
-    'type' => 'class',
-    'classname' => 'ProcessFailedException',
-    'namespace' => 'Nette\\Utils',
-    'concrete' => 'GOFRM\\Nette\\Utils\\ProcessFailedException',
-  ),
-  'Nette\\Utils\\ProcessTimeoutException' => 
-  array (
-    'type' => 'class',
-    'classname' => 'ProcessTimeoutException',
-    'namespace' => 'Nette\\Utils',
-    'concrete' => 'GOFRM\\Nette\\Utils\\ProcessTimeoutException',
   ),
   'Nette\\ArgumentOutOfRangeException' => 
   array (
@@ -3337,20 +3383,6 @@ namespace GOFRM {
     'interfacename' => 'StoppableEventInterface',
     'namespace' => 'Psr\\EventDispatcher',
     'concrete' => 'GOFRM\\Psr\\EventDispatcher\\StoppableEventInterface',
-  ),
-  'Nette\\Schema\\Kind' => 
-  array (
-    'type' => 'enum',
-    'enumname' => 'Kind',
-    'namespace' => 'Nette\\Schema',
-    'concrete' => 'GOFRM\\Nette\\Schema\\Kind',
-  ),
-  'Nette\\Schema\\MergeMode' => 
-  array (
-    'type' => 'enum',
-    'enumname' => 'MergeMode',
-    'namespace' => 'Nette\\Schema',
-    'concrete' => 'GOFRM\\Nette\\Schema\\MergeMode',
   ),
 );
 

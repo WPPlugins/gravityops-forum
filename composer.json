@@ -8,7 +8,7 @@
     }
   },
   "require": {
-    "gravityops/core": "2.2.9@stable",
+    "gravityops/core": "2.3.0@stable",
     "freemius/wordpress-sdk": "2.13.5"
   },
   "minimum-stability": "stable",
@@ -56,6 +56,9 @@
     },
     "allow-plugins": {
       "brianhenryie/strauss": true
+    },
+    "platform": {
+      "php": "8.0.0"
     }
   },
   "autoload": {

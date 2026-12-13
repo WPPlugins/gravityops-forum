@@ -1,0 +1,12 @@
+{
+  "name": "gravityops-core-tests",
+  "private": true,
+  "description": "Development dependencies for the GravityOps core JavaScript tests. Nothing here ships.",
+  "scripts": {
+    "test": "node --test \"tests/js/*Test.js\""
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3",
+    "playwright-core": "1.65.1"
+  }
+}

@@ -1,9 +1,11 @@
-<?php declare(strict_types=1);
+<?php
 
 /**
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
+
+declare(strict_types=1);
 
 namespace GOFRM\Nette\Schema;
 
@@ -15,16 +17,19 @@ use GOFRM\Nette;
  */
 final class Processor
 {
-	/** @var list<\Closure(Context): void> */
-	public array $onNewContext = [];
-	private Context $context;
-	private bool $skipDefaults = false;
+	use \GOFRM\Nette\SmartObject;
+
+	/** @var array */
+	public $onNewContext = [];
+
+	/** @var Context|null */
+	private $context;
+
+	/** @var bool */
+	private $skipDefaults;
 
 
-	/**
-	 * When enabled, missing properties are not filled with their default values.
-	 */
-	public function skipDefaults(bool $value = true): void
+	public function skipDefaults(bool $value = true)
 	{
 		$this->skipDefaults = $value;
 	}
@@ -32,80 +37,69 @@ final class Processor
 
 	/**
 	 * Normalizes and validates data. Result is a clean completed data.
+	 * @return mixed
 	 * @throws ValidationException
 	 */
-	public function process(Schema $schema, mixed $data): mixed
+	public function process(Schema $schema, $data)
 	{
-		$context = $this->createContext();
-		try {
-			$data = $schema->normalize($data, $context);
-			$this->throwErrors($context);
-			$data = $schema->complete($data, $context);
-			$this->throwErrors($context);
-			return $data;
-		} finally {
-			$this->context = $context;
-		}
+		$this->createContext();
+		$data = $schema->normalize($data, $this->context);
+		$this->throwsErrors();
+		$data = $schema->complete($data, $this->context);
+		$this->throwsErrors();
+		return $data;
 	}
 
 
 	/**
 	 * Normalizes and validates and merges multiple data. Result is a clean completed data.
-	 * @param  list<mixed>  $dataset
+	 * @return mixed
 	 * @throws ValidationException
 	 */
-	public function processMultiple(Schema $schema, array $dataset): mixed
+	public function processMultiple(Schema $schema, array $dataset)
 	{
-		$context = $this->createContext();
-		try {
-			$flatten = null;
-			$first = true;
-			foreach ($dataset as $data) {
-				$data = $schema->normalize($data, $context);
-				$this->throwErrors($context);
-				$flatten = $first ? $data : $schema->merge($data, $flatten);
-				$first = false;
-			}
-
-			$data = $schema->complete($flatten, $context);
-			$this->throwErrors($context);
-			return $data;
-		} finally {
-			$this->context = $context;
+		$this->createContext();
+		$flatten = null;
+		$first = true;
+		foreach ($dataset as $data) {
+			$data = $schema->normalize($data, $this->context);
+			$this->throwsErrors();
+			$flatten = $first ? $data : $schema->merge($data, $flatten);
+			$first = false;
 		}
+
+		$data = $schema->complete($flatten, $this->context);
+		$this->throwsErrors();
+		return $data;
 	}
 
 
 	/**
-	 * Returns all deprecation warnings collected during the last processing run.
-	 * @return list<string>
+	 * @return string[]
 	 */
 	public function getWarnings(): array
 	{
 		$res = [];
-		if (isset($this->context)) {
-			foreach ($this->context->warnings as $message) {
-				$res[] = $message->toString();
-			}
+		foreach ($this->context->warnings as $message) {
+			$res[] = $message->toString();
 		}
 
 		return $res;
 	}
 
 
-	private function throwErrors(Context $context): void
+	private function throwsErrors(): void
 	{
-		if ($context->errors) {
-			throw new ValidationException(null, $context->errors);
+		if ($this->context->errors) {
+			throw new ValidationException(null, $this->context->errors);
 		}
 	}
 
 
-	private function createContext(): Context
+	private function createContext()
 	{
-		$context = new Context;
-		$context->skipDefaults = $this->skipDefaults;
-		\GOFRM\Nette\Utils\Arrays::invoke($this->onNewContext, $context);
-		return $context;
+		$this->context = new Context;
+		$this->context->skipDefaults = $this->skipDefaults;
+		$this->onNewContext($this->context);
 	}
 }

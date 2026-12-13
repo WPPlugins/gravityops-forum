@@ -3,6 +3,7 @@
 namespace GOFRM\GravityOps\Core\SuiteCore\Admin;
 
 use Exception;
+use GOFRM\GravityOps\Core\SuiteCore\InstalledPlugins;
 use GOFRM\GravityOps\Core\SuiteCore\Updates\FreemiusUpdateProvider;
 use Throwable;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
@@ -133,10 +134,7 @@ class TrustedLogin {
 	 * @return string|null
 	 */
 	private function get_license_key() {
-		if ( ! function_exists( 'get_plugins' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-		$installed = get_plugins();
+		$installed = InstalledPlugins::all();
 		$provider  = new FreemiusUpdateProvider();
 		foreach ( $this->core->catalog()->all() as $product ) {
 			foreach ( $product['variants'] as $variant ) {

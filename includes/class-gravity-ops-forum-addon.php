@@ -4447,6 +4447,11 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      * Uninstall cleanup: drop custom tables, delete options and clear forum entry meta.
      */
     public function uninstall() {
+        // GravityOps data shared by every suite plugin (catalog, update recorder, cron health)
+        // goes with the last one. The guard covers an older bundled core.
+        if ( method_exists( SuiteCore::class, 'uninstall' ) ) {
+            SuiteCore::uninstall( GRAVITYOPS_FORUM_BASENAME );
+        }
         parent::uninstall();
         global $wpdb;
         // Roles created by gofrm/create-private-forum mean nothing without the Forum. Users keep the
