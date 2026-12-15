@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.4
+Stable tag: 1.3.5
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -135,6 +135,11 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.5 | Dec 15, 2026 =
+- Counts of one now read in the singular on the forum index, forum pages and topic list, for example "1 Post" and "1 View" instead of "1 Posts".
+- Documentation updates.
+- Updated the GravityOps shared library to 2.4.0: the GravityOps dashboard now shows each plugin's license with a link to change it, and explains where to enter a GravityOps bundle key.
+
 = 1.3.4 | Dec 13, 2026 =
 - Fixed a fatal error that could stop the plugin from loading on PHP 8.0 and 8.1 because a bundled library required PHP 8.2. Every release is now checked against the plugin's minimum PHP version.
 - Updated the GravityOps shared library to 2.3.0: if a plugin update leaves GravityOps plugins inactive, the dashboard offers to turn them back on, for the whole network or for the sites they were active on; the data GravityOps plugins share is removed when the last of them is uninstalled; and dashboard actions keep working while GravityOps plugins with different library versions are installed side by side.
@@ -161,14 +166,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Topic structured data now includes a link to the author's profile, which clears Google Search Console's missing "url" warning for forum authors. Public profiles get their own search titles and are added to Yoast SEO and Rank Math sitemaps.
 - Developers: added a filter for a member's profile link and an action for adding sections to the public profile. Premium themes can override the public profile template.
 - Updated the GravityOps shared library: feedback prompts now appear only on GravityOps pages, and the GravityOps product catalog is fetched automatically only with your consent or when you open the GravityOps dashboard.
-
-= 1.3.0 | Nov 19, 2026 =
-- New importer: bring forums, topics, replies and tags over from bbPress, wpForo or a bbPress export file, keeping dates, sticky and closed topics, guest posts and posts awaiting approval. Imports run in batches you can pause, resume or cancel, and running one again skips content already imported. Available in the free version.
-- Pro: choose which existing user each imported author's posts are credited to.
-- Access sets can now apply to all forums, and private forums can be limited to chosen audiences.
-- Forum feeds and access-set assignments now stay in sync. If a feed is deleted elsewhere, its assignment offers to recreate or remove it, and assignments are removed when their form is deleted.
-- AI assistants and the REST API can now list forums, create private forums and run imports.
-- Fixed an error in the free version when saving a feed's settings.
-- Topic links that name only the topic no longer show "Page not found".
-- Developers: custom forum repository classes must add the new repository interface methods for access sets and feed-created topics and replies.
-- Updated the GravityOps shared library: the optional feedback survey also reaches administrators on sites without Gravity Forms, dashboard actions show a readable message if something fails, and a warning on GravityOps admin pages is fixed.

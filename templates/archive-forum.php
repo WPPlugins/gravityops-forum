@@ -196,25 +196,33 @@ $stats = gravityops_forum()->get_repository()->get_forum_stats();
                 <span class="gofrm-stats-value"><?php 
 echo (int) $stats['forums'];
 ?></span>
-                <span class="gofrm-stats-label">Forums</span>
+                <span class="gofrm-stats-label"><?php 
+echo ( 1 === (int) $stats['forums'] ? 'Forum' : 'Forums' );
+?></span>
             </div>
             <div class="gofrm-stat-item">
                 <span class="gofrm-stats-value"><?php 
 echo (int) $stats['topics'];
 ?></span>
-                <span class="gofrm-stats-label">Topics</span>
+                <span class="gofrm-stats-label"><?php 
+echo ( 1 === (int) $stats['topics'] ? 'Topic' : 'Topics' );
+?></span>
             </div>
             <div class="gofrm-stat-item">
                 <span class="gofrm-stats-value"><?php 
 echo (int) $stats['posts'];
 ?></span>
-                <span class="gofrm-stats-label">Posts</span>
+                <span class="gofrm-stats-label"><?php 
+echo ( 1 === (int) $stats['posts'] ? 'Post' : 'Posts' );
+?></span>
             </div>
             <div class="gofrm-stat-item">
                 <span class="gofrm-stats-value"><?php 
 echo (int) $stats['users'];
 ?></span>
-                <span class="gofrm-stats-label">Members</span>
+                <span class="gofrm-stats-label"><?php 
+echo ( 1 === (int) $stats['users'] ? 'Member' : 'Members' );
+?></span>
             </div>
         </div>
     </div>

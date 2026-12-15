@@ -96,12 +96,21 @@ final class NewsletterPanel {
 			return;
 		}
 		$copy = $suite['newsletter'];
+		$url  = add_query_arg(
+			[
+				'utm_source'   => 'plugin',
+				'utm_medium'   => 'newsletter-panel',
+				'utm_campaign' => 'gravityops-weekly',
+				'utm_content'  => rawurlencode( $slug ),
+			],
+			$copy['page_url']
+		);
 		?>
 		<aside class="gops-card gops-newsletter" data-gops-newsletter data-gops-newsletter-slug="<?= esc_attr( $slug ); ?>">
 			<h2><?= esc_html( $copy['title'] ); ?></h2>
 			<p><?= esc_html( $copy['description'] ); ?></p>
 			<p class="description"><?= esc_html( $copy['privacy_note'] ); ?></p>
-			<a class="button" target="_blank" rel="noopener noreferrer" href="<?= esc_url( $copy['page_url'] ); ?>">Subscribe to GravityOps Weekly</a>
+			<a class="button" target="_blank" rel="noopener noreferrer" href="<?= esc_url( $url ); ?>">Subscribe to GravityOps Weekly</a>
 			<button class="button-link gops-newsletter-dismiss" type="button">Dismiss</button>
 		</aside>
 		<?php

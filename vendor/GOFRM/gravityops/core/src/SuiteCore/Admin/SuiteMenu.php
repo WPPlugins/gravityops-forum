@@ -160,6 +160,9 @@ class SuiteMenu {
                 <?php if ( ! empty( $item['uses_free'] ) ) : ?>
                     <span class="gops-badge">Free</span>
                 <?php endif; ?>
+                <?php if ( ! empty( $item['license']['label'] ) ) : ?>
+                    <span class="gops-badge gops-badge--license<?php echo in_array( $item['license']['status'], [ 'licensed', 'bundle' ], true ) ? ' gops-badge--ok' : ''; ?>" data-gops-license="<?php echo esc_attr( $item['license']['status'] ); ?>"><?php echo esc_html( $item['license']['label'] ); ?></span>
+                <?php endif; ?>
                 <?php if ( $has_update ) : ?>
                     <span class="gops-badge gops-badge--warn">Update available<?php echo ! empty( $item['new_version'] ) ? ': v' . esc_html( $item['new_version'] ) : ''; ?></span>
                 <?php endif; ?>
@@ -208,8 +211,15 @@ class SuiteMenu {
                     <?php endif; ?>
                 </div>
 
-                <?php if ( ! empty( $item['marketing_url'] ) ) : ?>
-                <a class="gops-link gops-tile__learn-more" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['marketing_url'] ); ?>">Learn More →</a>
+                <?php if ( ! empty( $item['license']['url'] ) || ! empty( $item['marketing_url'] ) ) : ?>
+                <div class="gops-tile__links">
+                    <?php if ( ! empty( $item['license']['url'] ) ) : ?>
+                        <a class="gops-link gops-tile__license-link" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['license']['url'] ); ?>"><?php echo esc_html( $item['license']['link'] ); ?></a>
+                    <?php endif; ?>
+                    <?php if ( ! empty( $item['marketing_url'] ) ) : ?>
+                        <a class="gops-link gops-tile__learn-more" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['marketing_url'] ); ?>">Learn More →</a>
+                    <?php endif; ?>
+                </div>
                 <?php endif; ?>
             </div>
         </div>
@@ -430,6 +440,13 @@ class SuiteMenu {
                 <?php endforeach; ?>
             </nav>
 
+            <?php if ( array_filter( array_column( array_column( $items, 'license' ), 'url' ) ) ) : ?>
+                <p class="gops-license-help">
+                    New license or upgraded to the GravityOps bundle? Use <strong>Change license</strong> on any plugin below and enter the new key.
+                    A bundle key is applied to every active GravityOps plugin that has no license yet; a plugin that still shows <strong>Licensed</strong> keeps its own key until you change it there too.
+                </p>
+            <?php endif; ?>
+
             <?php if ( 'all' === $filter && current_user_can( 'update_plugins' ) ) : ?>
                 <div class="gops-actions"<?php echo $updatable_count > 0 ? '' : ' style="display:none;"'; ?>>
                     <button class="button button-primary gops-action-button gops-update-all" type="button" data-gops-action="update-all">
@@ -527,6 +544,7 @@ class SuiteMenu {
             if ( '' !== $upgrade_url ) {
                 $items[ $key ]['has_package'] = false;
             }
+            $items[ $key ]['license'] = $this->get_license_state( $items[ $key ] );
 
             if ( ! empty( $items[ $key ]['has_update'] ) && ! empty( $items[ $key ]['has_package'] ) ) {
                 ++$updatable_count;
@@ -607,6 +625,71 @@ class SuiteMenu {
         } catch ( Throwable $error ) {
             unset( $error );
             return '';
+        }
+    }
+
+    /**
+     * Describe an active plugin's Freemius license, and where to change it.
+     *
+     * The link goes to the plugin's Freemius account page, whose Change License button takes any key,
+     * a GravityOps bundle key included. Before the site is connected it goes to the activation screen.
+     *
+     * @param array $item Hydrated catalog item.
+     * @return array{status:string,label:string,url:string,link:string} Empty strings when the plugin is not active, is the free variant, or has no paid plan.
+     */
+    private function get_license_state( $item ): array {
+        $none = [
+            'status' => '',
+            'label'  => '',
+            'url'    => '',
+            'link'   => '',
+        ];
+        if ( ! is_array( $item ) || empty( $item['is_active'] ) || ! empty( $item['uses_free'] ) || empty( $item['plugin_file_active'] ) || ! current_user_can( 'activate_plugins' ) ) {
+            return $none;
+        }
+
+        $fs = ( new FreemiusUpdateProvider() )->instance( $item['plugin_file_active'], InstalledPlugins::all() );
+        foreach ( [ 'has_paid_plan', 'is_registered', 'has_any_active_valid_license', 'is_trial', 'get_account_url', 'get_activation_url' ] as $method ) {
+            if ( ! is_object( $fs ) || ! method_exists( $fs, $method ) ) {
+                return $none;
+            }
+        }
+
+        try {
+            if ( ! $fs->has_paid_plan() ) {
+                return $none;
+            }
+            if ( ! $fs->is_registered() ) {
+                $url = $fs->get_activation_url();
+                return [
+                    'status' => 'none',
+                    'label'  => 'No license',
+                    'url'    => is_string( $url ) ? $url : '',
+                    'link'   => 'Enter license key',
+                ];
+            }
+
+            $url = $fs->get_account_url();
+            $url = is_string( $url ) ? $url : '';
+            if ( $fs->has_any_active_valid_license() ) {
+                $is_bundle = method_exists( $fs, 'is_activated_with_bundle_license' ) && $fs->is_activated_with_bundle_license();
+                return [
+                    'status' => $is_bundle ? 'bundle' : 'licensed',
+                    'label'  => $is_bundle ? 'Bundle license' : 'Licensed',
+                    'url'    => $url,
+                    'link'   => 'Change license',
+                ];
+            }
+
+            return [
+                'status' => $fs->is_trial() ? 'trial' : 'none',
+                'label'  => $fs->is_trial() ? 'Trial' : 'No license',
+                'url'    => $url,
+                'link'   => 'Enter license key',
+            ];
+        } catch ( Throwable $error ) {
+            unset( $error );
+            return $none;
         }
     }
 

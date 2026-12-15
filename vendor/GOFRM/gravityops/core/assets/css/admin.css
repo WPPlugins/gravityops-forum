@@ -72,6 +72,9 @@
 .gops-tile__actions{display:flex;flex-direction: row; align-items: flex-end; justify-content: space-between; gap:12px; margin-top:auto; padding-bottom: 4px;}
 .gops-tile__action-group{display: flex; flex-direction: column; gap: 6px; align-items: flex-start;}
 .gops-tile__learn-more{font-size: 13px; margin-bottom: 8px; white-space: nowrap;}
+.gops-tile__links{display: flex; flex-direction: column; align-items: flex-end; gap: 6px;}
+.gops-tile__license-link{font-size: 13px; white-space: nowrap;}
+.gops-license-help{margin: 8px 0 12px; color: var(--gops-color-muted);}
 .gops-tile .button{cursor:pointer; min-width: 100px;}
 .gops-tile *:not(a):not(button):not(input){cursor:inherit}
 
