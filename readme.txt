@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.5
+Stable tag: 1.3.6
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -135,6 +135,9 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.6 | Dec 17, 2026 =
+- Fixed a fatal error when activating the premium version while the free version from WordPress.org was still active. The free version now switches off on its own, as intended.
+
 = 1.3.5 | Dec 15, 2026 =
 - Counts of one now read in the singular on the forum index, forum pages and topic list, for example "1 Post" and "1 View" instead of "1 Posts".
 - Documentation updates.
@@ -161,8 +164,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Tested with WordPress 7.2.
 - Updated the GravityOps shared library: the GravityOps product catalog is downloaded only after an administrator opts in and can be turned off, GravityOps styles no longer change other plugins' Freemius pages, and the dashboard explains updates that have no Update button.
 
-= 1.3.1 | Nov 22, 2026 =
-- Members now have public profile pages listing their recent topics and replies, and author names on forum and topic pages link to them. Only posts the visitor is allowed to see are shown, and members with nothing visible have no profile page. Turn this off with the new Public Member Profiles setting.
-- Topic structured data now includes a link to the author's profile, which clears Google Search Console's missing "url" warning for forum authors. Public profiles get their own search titles and are added to Yoast SEO and Rank Math sitemaps.
-- Developers: added a filter for a member's profile link and an action for adding sections to the public profile. Premium themes can override the public profile template.
-- Updated the GravityOps shared library: feedback prompts now appear only on GravityOps pages, and the GravityOps product catalog is fetched automatically only with your consent or when you open the GravityOps dashboard.

@@ -2798,6 +2798,13 @@ namespace GOFRM {
     'namespace' => 'TrustedLogin',
     'concrete' => 'GOFRM\\TrustedLogin\\Client',
   ),
+  'TrustedLogin\\Compatibility' => 
+  array (
+    'type' => 'class',
+    'classname' => 'Compatibility',
+    'namespace' => 'TrustedLogin',
+    'concrete' => 'GOFRM\\TrustedLogin\\Compatibility',
+  ),
   'TrustedLogin\\Config' => 
   array (
     'type' => 'class',

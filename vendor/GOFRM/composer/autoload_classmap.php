@@ -440,6 +440,7 @@ return array(
     'GOFRM\\TrustedLogin\\Admin' => $vendorDir . '/trustedlogin/client/src/Admin.php',
     'GOFRM\\TrustedLogin\\Ajax' => $vendorDir . '/trustedlogin/client/src/Ajax.php',
     'GOFRM\\TrustedLogin\\Client' => $vendorDir . '/trustedlogin/client/src/Client.php',
+    'GOFRM\\TrustedLogin\\Compatibility' => $vendorDir . '/trustedlogin/client/src/Compatibility.php',
     'GOFRM\\TrustedLogin\\Config' => $vendorDir . '/trustedlogin/client/src/Config.php',
     'GOFRM\\TrustedLogin\\Cron' => $vendorDir . '/trustedlogin/client/src/Cron.php',
     'GOFRM\\TrustedLogin\\Encryption' => $vendorDir . '/trustedlogin/client/src/Encryption.php',

@@ -3,7 +3,7 @@
 /**
  * Plugin Name: GravityOps Forum - Lite
  * Description: Turn Gravity Forms forms and entries into a fully functional forum.
- * Version: 1.3.5
+ * Version: 1.3.6
  * Author: BrightLeaf Digital
  * Author URI: https://brightleafdigital.io/
  * License: GPL-2.0+
@@ -16,13 +16,28 @@ use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
-define( 'GRAVITYOPS_FORUM_VERSION', '1.3.5' );
+define( 'GRAVITYOPS_FORUM_VERSION', '1.3.6' );
 define( 'GRAVITYOPS_FORUM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_BASENAME', plugin_basename( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_PREFIX', 'gofrm_' );
 if ( !function_exists( 'fs_dynamic_init' ) ) {
     require_once __DIR__ . '/vendor/freemius/wordpress-sdk/start.php';
-    gofrm_mark_freemius_composer_file_loaded();
+    // Mark the SDK's start file as loaded so the Composer autoloader does not include it again.
+    // A closure, not a named function: the free and premium builds load this same file, and a
+    // named function declared by both would fatal before the SDK can hand over between them.
+    (static function () {
+        $autoload_files = __DIR__ . '/vendor/composer/autoload_files.php';
+        if ( !file_exists( $autoload_files ) ) {
+            return;
+        }
+        $freemius_start = str_replace( '\\', '/', __DIR__ . '/vendor/freemius/wordpress-sdk/start.php' );
+        foreach ( require $autoload_files as $identifier => $file ) {
+            if ( str_replace( '\\', '/', $file ) === $freemius_start ) {
+                $GLOBALS['__composer_autoload_files'][$identifier] = true;
+                return;
+            }
+        }
+    })();
 }
 if ( function_exists( 'gofrm_fs' ) ) {
     gofrm_fs()->set_basename( false, __FILE__ );
@@ -162,26 +177,4 @@ if ( function_exists( 'gofrm_fs' ) ) {
             add_option( GRAVITYOPS_FORUM_PREFIX . 'flush_rewrite', 1 );
         }
     } );
-}
-/**
- * Marks the Freemius Composer file as loaded in the global Composer autoload files.
- *
- * This function checks if the Freemius WordPress SDK start.php file is listed in the Composer
- * autoload_files.php configuration. If found, it marks the file as loaded in the global
- * `__composer_autoload_files` array to prevent duplicate loading.
- *
- * @return void
- */
-function gofrm_mark_freemius_composer_file_loaded() : void {
-    $autoload_files = __DIR__ . '/vendor/composer/autoload_files.php';
-    if ( !file_exists( $autoload_files ) ) {
-        return;
-    }
-    $freemius_start = str_replace( '\\', '/', __DIR__ . '/vendor/freemius/wordpress-sdk/start.php' );
-    foreach ( require $autoload_files as $identifier => $file ) {
-        if ( str_replace( '\\', '/', $file ) === $freemius_start ) {
-            $GLOBALS['__composer_autoload_files'][$identifier] = true;
-            return;
-        }
-    }
 }

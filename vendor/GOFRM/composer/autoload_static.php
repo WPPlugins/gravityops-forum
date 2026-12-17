@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInitdb3d02d4a72b16dbe696151f3c0173b2
+class ComposerStaticInit9e14dd46933b70741bda86e249c6f384
 {
     public static $files = array (
         'aaf8029d4c24a163ec29888953a8eb3b' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -495,6 +495,7 @@ class ComposerStaticInitdb3d02d4a72b16dbe696151f3c0173b2
         'GOFRM\\TrustedLogin\\Admin' => __DIR__ . '/..' . '/trustedlogin/client/src/Admin.php',
         'GOFRM\\TrustedLogin\\Ajax' => __DIR__ . '/..' . '/trustedlogin/client/src/Ajax.php',
         'GOFRM\\TrustedLogin\\Client' => __DIR__ . '/..' . '/trustedlogin/client/src/Client.php',
+        'GOFRM\\TrustedLogin\\Compatibility' => __DIR__ . '/..' . '/trustedlogin/client/src/Compatibility.php',
         'GOFRM\\TrustedLogin\\Config' => __DIR__ . '/..' . '/trustedlogin/client/src/Config.php',
         'GOFRM\\TrustedLogin\\Cron' => __DIR__ . '/..' . '/trustedlogin/client/src/Cron.php',
         'GOFRM\\TrustedLogin\\Encryption' => __DIR__ . '/..' . '/trustedlogin/client/src/Encryption.php',
@@ -520,9 +521,9 @@ class ComposerStaticInitdb3d02d4a72b16dbe696151f3c0173b2
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitdb3d02d4a72b16dbe696151f3c0173b2::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitdb3d02d4a72b16dbe696151f3c0173b2::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitdb3d02d4a72b16dbe696151f3c0173b2::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit9e14dd46933b70741bda86e249c6f384::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit9e14dd46933b70741bda86e249c6f384::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit9e14dd46933b70741bda86e249c6f384::$classMap;
 
         }, null, ClassLoader::class);
     }
