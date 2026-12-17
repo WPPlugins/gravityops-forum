@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.6
+Stable tag: 1.3.7
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -135,6 +135,10 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.7 | Dec 17, 2026 =
+- Fixed PHP warnings on pages that use Gravity Forms merge tags outside a form entry, such as documentation pages. Forum merge tags on those pages are now left as written instead of being blanked out.
+- Removed deprecated jQuery calls that logged warnings in the browser console on newer WordPress versions.
+
 = 1.3.6 | Dec 17, 2026 =
 - Fixed a fatal error when activating the premium version while the free version from WordPress.org was still active. The free version now switches off on its own, as intended.
 
@@ -153,14 +157,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 - Links to a topic that moved to another forum now take visitors to its new address instead of a "Page not found" page.
 - Removed a premium-only check that was left in the free version. Nothing changes in how either version works.
 - Updated the GravityOps shared library: updating a plugin from the GravityOps dashboard now shows the maintenance page while files are replaced, so other requests do not fail mid-update, and Update All clears the notices of plugins it updated and names any it could not update. The product catalog also rejects outdated signing keys on every site, and seasonal offer notices display with their intended styling.
-
-= 1.3.2 | Nov 29, 2026 =
-- Fixed Pro sites showing no topic, reply, login or registration forms. Forms mapped on the Forms tab now work on every paid plan.
-- The readme and documentation now say which features come with Pro and which need Premium, and the WordPress.org feature comparison displays correctly.
-- Fixed a PHP deprecation notice on a fresh install.
-- The Affiliation tab now links to the affiliate program page.
-- Paid versions keep the GravityOps product catalog up to date automatically.
-- The Roadmap page in the documentation now links to the public GravityOps roadmap board.
-- Tested with WordPress 7.2.
-- Updated the GravityOps shared library: the GravityOps product catalog is downloaded only after an administrator opts in and can be turned off, GravityOps styles no longer change other plugins' Freemius pages, and the dashboard explains updates that have no Update button.
-

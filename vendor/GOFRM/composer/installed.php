@@ -2,9 +2,9 @@
   'root' => 
   array (
     'name' => 'gravityops/forum',
-    'pretty_version' => 'v1.3.6',
-    'version' => '1.3.6.0',
-    'reference' => '4c5b794de88dcd9b3ba29cbbd2f378457cb5412c',
+    'pretty_version' => 'v1.3.7',
+    'version' => '1.3.7.0',
+    'reference' => '752aa42f9d1069502687fea78c567515f490cbe5',
     'type' => 'library',
     'install_path' => __DIR__ . '/../',
     'aliases' => 
@@ -40,9 +40,9 @@
     ),
     'league/commonmark' => 
     array (
-      'pretty_version' => '2.10.13',
-      'version' => '2.10.13.0',
-      'reference' => '3c3d4c57b257654f0d582cc06585717b8bd1dd99',
+      'pretty_version' => '2.10.14',
+      'version' => '2.10.14.0',
+      'reference' => 'c71371e7c54f5b3c2b935d729ed0f61f3a74ea39',
       'type' => 'library',
       'install_path' => __DIR__ . '/../league/commonmark',
       'aliases' => 

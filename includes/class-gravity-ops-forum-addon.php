@@ -1819,13 +1819,16 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
     /**
      * Get the specific assignment for a form entry.
      *
-     * @param array  $entry     The entry object.
-     * @param int    $forum_id  The forum ID.
-     * @param string $form_type Optional form type to target.
+     * @param array|WP_Error|false $entry     The entry object; anything else yields null.
+     * @param int                  $forum_id  The forum ID.
+     * @param string               $form_type Optional form type to target.
      * @return array|null The assignment record or null.
      */
     public function get_assignment_for_entry( $entry, $forum_id, $form_type = '' ) {
-        $form_id = (int) $entry['form_id'];
+        if ( !is_array( $entry ) ) {
+            return null;
+        }
+        $form_id = (int) rgar( $entry, 'form_id' );
         $assignments = $this->get_contextual_assignments_for_form( $form_id, $forum_id );
         if ( empty( $assignments ) ) {
             return null;

@@ -56,7 +56,7 @@ jQuery(document).ready(function ($) {
 			// Fallback
 			const $temp = $('<input>');
 			$('body').append($temp);
-			$temp.val(text).select();
+			$temp.val(text).trigger('select');
 			document.execCommand('copy');
 			$temp.remove();
 			doFlash();

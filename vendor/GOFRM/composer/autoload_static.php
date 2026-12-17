@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInit9e14dd46933b70741bda86e249c6f384
+class ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3
 {
     public static $files = array (
         'aaf8029d4c24a163ec29888953a8eb3b' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -521,9 +521,9 @@ class ComposerStaticInit9e14dd46933b70741bda86e249c6f384
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit9e14dd46933b70741bda86e249c6f384::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit9e14dd46933b70741bda86e249c6f384::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit9e14dd46933b70741bda86e249c6f384::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3::$classMap;
 
         }, null, ClassLoader::class);
     }
