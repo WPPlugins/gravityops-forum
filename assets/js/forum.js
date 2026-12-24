@@ -239,7 +239,7 @@ jQuery(document).ready(function ($) {
 		$contentInner.hide();
 		$contentContainer.append(`
             <div class="gofrm-edit-wrapper">
-                <textarea class="gofrm-edit-textarea" style="width: 100%; min-height: 100px;">${currentText}</textarea>
+                <textarea class="gofrm-edit-textarea" style="width: 100%; min-height: 100px;"></textarea>
                 <div class="gofrm-edit-actions" style="margin-top: 10px;">
                     <button class="button gofrm-save-edit">Save</button>
                     <button class="button gofrm-cancel-edit">Cancel</button>
@@ -248,6 +248,8 @@ jQuery(document).ready(function ($) {
         `);
 
 		const $wrapper = $contentContainer.find('.gofrm-edit-wrapper');
+		// Set as a value, never as markup: the text is what a member typed.
+		$wrapper.find('.gofrm-edit-textarea').val(currentText);
 
 		$wrapper.find('.gofrm-save-edit').on('click', function () {
 			const newContent = $wrapper.find('.gofrm-edit-textarea').val();

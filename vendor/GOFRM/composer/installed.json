@@ -81,17 +81,17 @@
         },
         {
             "name": "gravityops/core",
-            "version": "2.4.0",
-            "version_normalized": "2.4.0.0",
+            "version": "2.6.1",
+            "version_normalized": "2.6.1.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:BrightLeaf-Digital/gravityops.git",
-                "reference": "6c9a71759a82cfb424c7ea5c443551a538918b6a"
+                "reference": "26a678ee22c8e6934cda395d4a68a3983d894464"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/BrightLeaf-Digital/gravityops/zipball/6c9a71759a82cfb424c7ea5c443551a538918b6a",
-                "reference": "6c9a71759a82cfb424c7ea5c443551a538918b6a",
+                "url": "https://api.github.com/repos/BrightLeaf-Digital/gravityops/zipball/26a678ee22c8e6934cda395d4a68a3983d894464",
+                "reference": "26a678ee22c8e6934cda395d4a68a3983d894464",
                 "shasum": ""
             },
             "require": {
@@ -102,7 +102,7 @@
             "require-dev": {
                 "phpunit/phpunit": "^9.6"
             },
-            "time": "2026-12-15T14:30:09+00:00",
+            "time": "2026-12-24T07:54:04+00:00",
             "type": "library",
             "installation-source": "source",
             "autoload": {
@@ -142,17 +142,17 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.10.14",
-            "version_normalized": "2.10.14.0",
+            "version": "2.11.2",
+            "version_normalized": "2.11.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "c71371e7c54f5b3c2b935d729ed0f61f3a74ea39"
+                "reference": "e1721303431039810a04f0adab57fa1f84524bd7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/c71371e7c54f5b3c2b935d729ed0f61f3a74ea39",
-                "reference": "c71371e7c54f5b3c2b935d729ed0f61f3a74ea39",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/e1721303431039810a04f0adab57fa1f84524bd7",
+                "reference": "e1721303431039810a04f0adab57fa1f84524bd7",
                 "shasum": ""
             },
             "require": {
@@ -186,12 +186,12 @@
             "suggest": {
                 "symfony/yaml": "v2.3+ required if using the Front Matter extension"
             },
-            "time": "2026-12-17T13:36:52+00:00",
-            "published-time": "2026-12-17T13:42:52+00:00",
+            "time": "2026-12-23T22:35:43+00:00",
+            "published-time": "2026-12-23T22:37:23+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "2.11-dev"
+                    "dev-main": "2.12-dev"
                 }
             },
             "installation-source": "dist",

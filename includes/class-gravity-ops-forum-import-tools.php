@@ -123,7 +123,7 @@ class Gravity_Ops_Forum_Import_Tools {
 				<p>Bring bbPress or wpForo forums, topics and replies into GravityOps Forum. Each topic and reply becomes an entry on the topic or reply form assigned to its forum, keeping its date, author, tags, sticky and closed state. Run a dry run first: it counts everything and writes nothing. Running an import again skips anything already imported.</p>
 				<p><a href="<?php 
         echo esc_url( $docs_url );
-        ?>" target="_blank" rel="noopener noreferrer">Read the import guide</a></p>
+        ?>">Read the import guide</a></p>
 			</div>
 
 			<?php 

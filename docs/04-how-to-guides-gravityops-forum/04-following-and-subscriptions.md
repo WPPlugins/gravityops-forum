@@ -39,7 +39,7 @@ Subscriber merge-tag resolution can include:
 - Followers of the forum
 - Followers of the author (user subscriptions)
 
-The post author is excluded from their own subscriber notification recipient list.
+The post author is excluded from their own subscriber notification recipient list. Followers who cannot view the forum the post is in are left out too, for example after their role changes, or when an author they follow posts in a private forum.
 
 ## 6. Technical Notes
 

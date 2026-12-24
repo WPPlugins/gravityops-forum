@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 namespace GOFRM\League\CommonMark\Renderer\Block;
 
+use GOFRM\League\CommonMark\Extension\DescriptionList\Node\Description;
 use GOFRM\League\CommonMark\Node\Block\Paragraph;
 use GOFRM\League\CommonMark\Node\Block\TightBlockInterface;
 use GOFRM\League\CommonMark\Node\Node;
@@ -65,7 +66,8 @@ final class ParagraphRenderer implements NodeRendererInterface, XmlNodeRendererI
         $i = 2;
         while (($node = $node->parent()) && $i--) {
             if ($node instanceof TightBlockInterface) {
-                return $node->isTight();
+                // Unlike a list, a description directly contains its paragraphs, so those of a nested block aren't its own
+                return $node->isTight() && ! ($i === 0 && $node instanceof Description);
             }
         }
 

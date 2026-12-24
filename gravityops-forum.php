@@ -3,7 +3,7 @@
 /**
  * Plugin Name: GravityOps Forum - Lite
  * Description: Turn Gravity Forms forms and entries into a fully functional forum.
- * Version: 1.3.7
+ * Version: 1.3.8
  * Author: BrightLeaf Digital
  * Author URI: https://brightleafdigital.io/
  * License: GPL-2.0+
@@ -11,12 +11,13 @@
  * Text Domain: gravityops-forum
  *
  */
+use GOFRM\GravityOps\Core\SuiteCore\BootGuard;
 use GOFRM\GravityOps\Core\SuiteCore\SuiteCore;
 // If this file is called directly, abort.
 if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
-define( 'GRAVITYOPS_FORUM_VERSION', '1.3.7' );
+define( 'GRAVITYOPS_FORUM_VERSION', '1.3.8' );
 define( 'GRAVITYOPS_FORUM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_BASENAME', plugin_basename( __FILE__ ) );
 define( 'GRAVITYOPS_FORUM_PREFIX', 'gofrm_' );
@@ -84,6 +85,17 @@ if ( function_exists( 'gofrm_fs' ) ) {
     gofrm_fs();
     // Signal that SDK was initiated.
     do_action( 'gofrm_fs_loaded' );
+    if ( !file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
+        // Nothing below loads without the autoloader, the GravityOps core included, so stop here and say why.
+        error_log( 'GravityOps Forum did not start: vendor/autoload.php is missing. Reinstall the plugin.' );
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- A plugin that cannot load must not fail silently.
+        add_action( ( is_network_admin() ? 'network_admin_notices' : 'admin_notices' ), static function () {
+            if ( current_user_can( 'activate_plugins' ) ) {
+                echo '<div class="notice notice-error"><p><strong>GravityOps Forum</strong> could not start: its vendor/autoload.php file is missing. Reinstall the plugin.</p></div>';
+            }
+        } );
+        return;
+    }
     require_once __DIR__ . '/vendor/autoload.php';
     if ( file_exists( __DIR__ . '/vendor/GOFRM/autoload.php' ) ) {
         require_once __DIR__ . '/vendor/GOFRM/autoload.php';
@@ -114,27 +126,36 @@ if ( function_exists( 'gofrm_fs' ) ) {
      * Register Gravity Forms Addon
      */
     add_action( 'gform_loaded', function () {
-        if ( !method_exists( 'GFForms', 'include_addon_framework' ) ) {
-            return;
+        // Run through BootGuard, a failure here costs this plugin only, never the whole site.
+        $bootstrap = static function () {
+            if ( !method_exists( 'GFForms', 'include_addon_framework' ) ) {
+                return;
+            }
+            GFForms::include_addon_framework();
+            GFForms::include_feed_addon_framework();
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/interface-gravity-ops-forum-repository.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-visitor-text.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-addon.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-entry-repository.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-router.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-shortcodes.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-permissions.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-sitemap-provider.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-seo.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-nav-menu.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/interface-gravity-ops-forum-import-source.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-source-bbpress.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-source-wxr.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-source-wpforo.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-importer.php';
+            require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-tools.php';
+            GFAddOn::register( 'Gravity_Ops_Forum_Addon' );
+        };
+        if ( class_exists( BootGuard::class ) ) {
+            BootGuard::run( 'GravityOps Forum', $bootstrap );
+        } else {
+            $bootstrap();
         }
-        GFForms::include_addon_framework();
-        GFForms::include_feed_addon_framework();
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/interface-gravity-ops-forum-repository.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-addon.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-entry-repository.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-router.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-shortcodes.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-permissions.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-sitemap-provider.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-seo.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-nav-menu.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/interface-gravity-ops-forum-import-source.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-source-bbpress.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-source-wxr.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-source-wpforo.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-importer.php';
-        require_once GRAVITYOPS_FORUM_PATH . 'includes/class-gravity-ops-forum-import-tools.php';
-        GFAddOn::register( 'Gravity_Ops_Forum_Addon' );
     }, 5 );
     /**
      * Returns the instance of the Gravity_Ops_Forum_Addon class.

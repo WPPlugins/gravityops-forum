@@ -21,6 +21,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 class DocsRenderer {
 
 	/**
+	 * Longest block, in lines, that still counts as front matter.
+	 *
+	 * @var int
+	 */
+	private const FRONT_MATTER_MAX_LINES = 50;
+
+	/**
+	 * Image types a doc may show, by file extension. SVG is left out because it can carry scripts.
+	 *
+	 * @var string[]
+	 */
+	private const IMAGE_EXTENSIONS = [ 'png', 'jpg', 'jpeg', 'webp', 'gif' ];
+
+	/**
 	 * Absolute path to a plugin's docs directory.
 	 *
 	 * @var string
@@ -141,7 +155,7 @@ class DocsRenderer {
 			return null;
 		}
 
-		return $this->build_article( $relative_path, $files[ $relative_path ] );
+		return $this->build_article( $relative_path, $files );
 	}
 
 	/**
@@ -165,7 +179,7 @@ class DocsRenderer {
 		$loose_index   = null; // Index of the label-less entry the previous root-level doc joined.
 
 		foreach ( $files as $relative_path => $file_path ) {
-			$markdown = (string) file_get_contents( $file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$markdown = $this->read_markdown( $file_path );
 			$article  = [
 				'id'    => 'gops-doc-' . sanitize_title( $relative_path ),
 				'title' => $this->get_article_title( $markdown, basename( $relative_path, '.md' ) ),
@@ -205,14 +219,14 @@ class DocsRenderer {
 	/**
 	 * Build a rendered article payload from a Markdown file.
 	 *
-	 * @param string $relative_path Markdown path relative to docs root.
-	 * @param string $file_path Absolute file path.
+	 * @param string               $relative_path Markdown path relative to docs root.
+	 * @param array<string,string> $files Every doc, as relative path => absolute path.
 	 * @return array{id:string,title:string,category:string,path:string,html:string,toc:array<int,array{id:string,title:string,level:int}>}
 	 */
-	private function build_article( string $relative_path, string $file_path ): array {
-		$markdown = (string) file_get_contents( $file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	private function build_article( string $relative_path, array $files ): array {
+		$markdown = $this->read_markdown( $files[ $relative_path ] );
 		$parts    = explode( '/', $relative_path );
-		$rendered = $this->render_markdown_with_toc( $this->remove_first_h1( $markdown ) );
+		$rendered = $this->render_markdown_with_toc( $this->remove_first_h1( $markdown ), $relative_path, $files );
 
 		return [
 			'id'       => 'gops-doc-' . sanitize_title( $relative_path ),
@@ -396,10 +410,12 @@ class DocsRenderer {
 	/**
 	 * Render Markdown through CommonMark, sanitize it, and collect headings for a TOC.
 	 *
-	 * @param string $markdown Markdown content.
+	 * @param string               $markdown Markdown content.
+	 * @param string               $relative_path Markdown path relative to docs root.
+	 * @param array<string,string> $files Every doc, as relative path => absolute path.
 	 * @return array{html:string,toc:array<int,array{id:string,title:string,level:int}>}
 	 */
-	private function render_markdown_with_toc( string $markdown ): array {
+	private function render_markdown_with_toc( string $markdown, string $relative_path, array $files ): array {
 		if ( null === $this->converter ) {
 			$this->converter = new GithubFlavoredMarkdownConverter(
 				[
@@ -412,19 +428,21 @@ class DocsRenderer {
 		$html      = (string) $this->converter->convert( $markdown );
 		$sanitized = wp_kses( $html, $this->get_allowed_html() );
 
-		return $this->add_heading_ids_and_toc( $sanitized );
+		return $this->finish_article_html( $sanitized, $relative_path, $files );
 	}
 
 	/**
-	 * Add stable IDs to headings, configure article links, and build an article TOC.
+	 * Add stable IDs to headings, configure article links and images, and build an article TOC.
 	 *
-	 * @param string $html Sanitized HTML.
+	 * @param string               $html Sanitized HTML.
+	 * @param string               $relative_path Markdown path relative to docs root.
+	 * @param array<string,string> $files Every doc, as relative path => absolute path.
 	 * @return array{html:string,toc:array<int,array{id:string,title:string,level:int}>}
 	 */
-	private function add_heading_ids_and_toc( string $html ): array {
+	private function finish_article_html( string $html, string $relative_path, array $files ): array {
 		if ( ! class_exists( 'DOMDocument' ) ) {
 			return [
-				'html' => $html,
+				'html' => $this->remove_images( $html ),
 				'toc'  => [],
 			];
 		}
@@ -438,14 +456,16 @@ class DocsRenderer {
 		$wrapper = $document->getElementById( 'gops-doc-fragment' );
 		if ( ! $wrapper ) {
 			return [
-				'html' => $html,
+				'html' => $this->remove_images( $html ),
 				'toc'  => [],
 			];
 		}
 
 		$toc      = [];
 		$used_ids = [];
+		$this->configure_images( $wrapper, $relative_path );
 		$this->configure_external_links( $wrapper );
+		$this->configure_doc_links( $wrapper, $relative_path, $files );
 		$this->collect_headings_from_node( $wrapper, $toc, $used_ids );
 
 		$rendered = '';
@@ -476,6 +496,170 @@ class DocsRenderer {
 			$link->setAttribute( 'target', '_blank' );
 			$link->setAttribute( 'rel', 'noopener noreferrer' );
 		}
+	}
+
+	/**
+	 * Point images at the plugin's own copy, or show their alt text when there is none.
+	 *
+	 * Only files inside docs/images are shown. A remote image would send every admin who opens
+	 * the doc to a third-party server, so it is replaced the same way a missing file is.
+	 *
+	 * @param DOMElement $wrapper Article fragment wrapper.
+	 * @param string     $relative_path Path of the doc that holds the images, relative to docs root.
+	 * @return void
+	 */
+	private function configure_images( DOMElement $wrapper, string $relative_path ): void {
+		foreach ( iterator_to_array( $wrapper->getElementsByTagName( 'img' ) ) as $image ) {
+			$path = $this->find_image( $image->getAttribute( 'src' ), $relative_path );
+			if ( '' === $path ) {
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode properties.
+				$image->parentNode->replaceChild( $image->ownerDocument->createTextNode( $image->getAttribute( 'alt' ) ), $image );
+				continue;
+			}
+
+			$url_path = implode( '/', array_map( 'rawurlencode', explode( '/', $path ) ) );
+			$image->setAttribute( 'src', plugins_url( $url_path, $this->docs_path . '/index.php' ) );
+			$image->setAttribute( 'loading', 'lazy' );
+
+			// Known dimensions reserve the space, so a lazy image does not move the heading a link jumped to.
+			$size = wp_getimagesize( $this->docs_path . '/' . $path );
+			if ( $size ) {
+				$image->setAttribute( 'width', (string) $size[0] );
+				$image->setAttribute( 'height', (string) $size[1] );
+			}
+		}
+	}
+
+	/**
+	 * Find the docs/images file an image source names.
+	 *
+	 * @param string $src Image source as written in the doc.
+	 * @param string $relative_path Path of the doc that holds the image, relative to docs root.
+	 * @return string Path relative to docs root, or an empty string when it is not one of our images.
+	 */
+	private function find_image( string $src, string $relative_path ): string {
+		$path = $this->resolve_reference( $src, $relative_path );
+		if ( ! in_array( strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ), self::IMAGE_EXTENSIONS, true ) ) {
+			return '';
+		}
+
+		// Resolved on disk as well, so a symlink cannot lead out of docs/images.
+		$root = realpath( $this->docs_path );
+		$file = realpath( $this->docs_path . '/' . $path );
+		if ( false === $root || false === $file || ! is_file( $file ) ) {
+			return '';
+		}
+		$images = $root . DIRECTORY_SEPARATOR . 'images' . DIRECTORY_SEPARATOR;
+
+		return 0 === strpos( $file, $images ) ? $path : '';
+	}
+
+	/**
+	 * Turn relative links to other docs into in-tab navigation.
+	 *
+	 * The hash holds the target's article ID and heading, which admin.js also reads on page load,
+	 * so opening the link in a new browser tab works too. A link to a doc that is not bundled
+	 * would be a 404 in wp-admin, so only its text is kept.
+	 *
+	 * @param DOMElement           $wrapper Article fragment wrapper.
+	 * @param string               $relative_path Path of the doc that holds the links, relative to docs root.
+	 * @param array<string,string> $files Every doc, as relative path => absolute path.
+	 * @return void
+	 */
+	private function configure_doc_links( DOMElement $wrapper, string $relative_path, array $files ): void {
+		foreach ( iterator_to_array( $wrapper->getElementsByTagName( 'a' ) ) as $link ) {
+			$href = trim( $link->getAttribute( 'href' ) );
+			// Relative references only: no scheme, no leading slash.
+			if ( ! preg_match( '~^(?![a-z][a-z0-9+.-]*:|/)[^?#]+\.(?:md|html)(?:\?[^#]*)?(?:#(.*))?$~i', $href, $matches ) ) {
+				continue;
+			}
+
+			$target = $this->find_doc( $href, $relative_path, $files );
+			if ( '' === $target ) {
+				// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode properties.
+				foreach ( iterator_to_array( $link->childNodes ) as $child ) {
+					$link->parentNode->insertBefore( $child, $link );
+				}
+				$link->parentNode->removeChild( $link );
+				// phpcs:enable
+				continue;
+			}
+
+			// Heading IDs come from sanitize_title(), so the anchor has to as well.
+			$anchor = sanitize_title( rawurldecode( $matches[1] ?? '' ) );
+			$doc_id = 'gops-doc-' . sanitize_title( $target );
+			if ( $target === $relative_path ) {
+				$link->setAttribute( 'href', '#' . ( '' === $anchor ? $doc_id : $anchor ) );
+				continue;
+			}
+
+			$link->setAttribute( 'href', '#' . $doc_id . ( '' === $anchor ? '' : '/' . $anchor ) );
+			$link->setAttribute( 'data-gops-doc-link', $target );
+			$link->setAttribute( 'data-gops-doc-anchor', $anchor );
+		}
+	}
+
+	/**
+	 * Find the bundled doc a relative link names.
+	 *
+	 * @param string               $href Link as written in the doc.
+	 * @param string               $relative_path Path of the doc that holds the link, relative to docs root.
+	 * @param array<string,string> $files Every doc, as relative path => absolute path.
+	 * @return string Path relative to docs root, or an empty string.
+	 */
+	private function find_doc( string $href, string $relative_path, array $files ): string {
+		$path = $this->resolve_reference( $href, $relative_path );
+		// The website's converted copies are named intro.html or intro.md.html; only intro.md is bundled.
+		$base = (string) preg_replace( '/\.html$/i', '', $path );
+		foreach ( [ $path, $base, $base . '.md' ] as $candidate ) {
+			if ( isset( $files[ $candidate ] ) ) {
+				return $candidate;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Resolve a relative reference against the folder of the doc it is written in.
+	 *
+	 * @param string $reference Link or image source, possibly with a query or fragment.
+	 * @param string $relative_path Path of the doc that holds it, relative to docs root.
+	 * @return string Path relative to docs root, or an empty string when it is absolute or leaves the root.
+	 */
+	private function resolve_reference( string $reference, string $relative_path ): string {
+		$path = rawurldecode( (string) preg_replace( '/[?#].*$/s', '', trim( $reference ) ) );
+		if ( '' === $path || preg_match( '~^(?:[a-z][a-z0-9+.-]*:|/)|[\\\\\x00]~i', $path ) ) {
+			return '';
+		}
+
+		$parts = explode( '/', $relative_path );
+		array_pop( $parts );
+		foreach ( explode( '/', $path ) as $segment ) {
+			if ( '' === $segment || '.' === $segment ) {
+				continue;
+			}
+			if ( '..' !== $segment ) {
+				$parts[] = $segment;
+				continue;
+			}
+			if ( empty( $parts ) ) {
+				return '';
+			}
+			array_pop( $parts );
+		}
+
+		return implode( '/', $parts );
+	}
+
+	/**
+	 * Drop images when they cannot be checked, so none loads from another server.
+	 *
+	 * @param string $html Sanitized HTML.
+	 * @return string
+	 */
+	private function remove_images( string $html ): string {
+		return (string) preg_replace( '/<img\b[^>]*>/i', '', $html );
 	}
 
 	/**
@@ -536,6 +720,50 @@ class DocsRenderer {
 
 		$used_ids[ $id ] = true;
 		return $id;
+	}
+
+	/**
+	 * Read a doc without its front matter.
+	 *
+	 * @param string $file_path Absolute file path.
+	 * @return string Markdown body.
+	 */
+	private function read_markdown( string $file_path ): string {
+		return $this->strip_front_matter( (string) file_get_contents( $file_path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	}
+
+	/**
+	 * Remove the optional metadata block at the top of a doc.
+	 *
+	 * Same rule as FrontMatter::parse() in gravityops-release-service; keep the two in step. The
+	 * block opens with --- on the first line, directly followed by text, holds at least one "key:"
+	 * line, and ends at the next --- or ... line. Anything else that starts with --- is a
+	 * horizontal rule and stays.
+	 *
+	 * @param string $markdown Markdown file content.
+	 * @return string
+	 */
+	private function strip_front_matter( string $markdown ): string {
+		$lines = explode( "\n", (string) preg_replace( '/^\xEF\xBB\xBF/', '', $markdown ), self::FRONT_MATTER_MAX_LINES + 2 );
+		if ( '---' !== rtrim( $lines[0] ) || '' === trim( $lines[1] ?? '' ) ) {
+			return $markdown;
+		}
+
+		$end     = 0;
+		$has_key = false;
+		$last    = min( count( $lines ) - 1, self::FRONT_MATTER_MAX_LINES );
+		for ( $i = 1; $i <= $last; ++$i ) {
+			if ( in_array( rtrim( $lines[ $i ] ), [ '---', '...' ], true ) ) {
+				$end = $i;
+				break;
+			}
+			$has_key = $has_key || preg_match( '/^[A-Za-z0-9_-]+[ \t]*:/', $lines[ $i ] );
+		}
+		if ( ! $end || ! $has_key ) {
+			return $markdown;
+		}
+
+		return ltrim( implode( "\n", array_slice( $lines, $end + 1 ) ), "\r\n" );
 	}
 
 	/**
@@ -618,6 +846,14 @@ class DocsRenderer {
 				'id' => true,
 			],
 			'hr'         => [],
+			'img'        => [
+				'src'     => true,
+				'alt'     => true,
+				'title'   => true,
+				'width'   => true,
+				'height'  => true,
+				'loading' => true,
+			],
 			'input'      => [
 				'checked'  => true,
 				'disabled' => true,

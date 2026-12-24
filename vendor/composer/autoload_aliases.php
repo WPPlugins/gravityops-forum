@@ -180,6 +180,13 @@ namespace GOFRM {
     'namespace' => 'GravityOps\\Core\\SuiteCore',
     'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\AdminAssetHelper',
   ),
+  'GravityOps\\Core\\SuiteCore\\BootGuard' => 
+  array (
+    'type' => 'class',
+    'classname' => 'BootGuard',
+    'namespace' => 'GravityOps\\Core\\SuiteCore',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\SuiteCore\\BootGuard',
+  ),
   'GravityOps\\Core\\SuiteCore\\Catalog\\CampaignValidator' => 
   array (
     'type' => 'class',
@@ -375,6 +382,13 @@ namespace GOFRM {
     'classname' => 'AdminAjaxGuardsTest',
     'namespace' => 'GravityOps\\Core\\Tests\\Unit',
     'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\AdminAjaxGuardsTest',
+  ),
+  'GravityOps\\Core\\Tests\\Unit\\BootGuardTest' => 
+  array (
+    'type' => 'class',
+    'classname' => 'BootGuardTest',
+    'namespace' => 'GravityOps\\Core\\Tests\\Unit',
+    'concrete' => 'GOFRM\\GravityOps\\Core\\Tests\\Unit\\BootGuardTest',
   ),
   'GravityOps\\Core\\Tests\\Unit\\CampaignNoticeTest' => 
   array (
@@ -3180,6 +3194,13 @@ namespace GOFRM {
     'interfacename' => 'BlockContinueParserInterface',
     'namespace' => 'League\\CommonMark\\Parser\\Block',
     'concrete' => 'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockContinueParserInterface',
+  ),
+  'League\\CommonMark\\Parser\\Block\\BlockContinueParserWithFastPathInterface' => 
+  array (
+    'type' => 'interface',
+    'interfacename' => 'BlockContinueParserWithFastPathInterface',
+    'namespace' => 'League\\CommonMark\\Parser\\Block',
+    'concrete' => 'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockContinueParserWithFastPathInterface',
   ),
   'League\\CommonMark\\Parser\\Block\\BlockContinueParserWithInlinesInterface' => 
   array (

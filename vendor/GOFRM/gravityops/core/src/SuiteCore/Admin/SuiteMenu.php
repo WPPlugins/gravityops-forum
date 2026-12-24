@@ -145,7 +145,7 @@ class SuiteMenu {
                 <?php endif; ?>
                 <h3 class="gops-tile__title">
                     <?php if ( $tile_url ) : ?>
-                        <a class="gops-tile__link" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $tile_url ); ?>"><?php echo esc_html( $plugin_name ); ?></a>
+                        <a class="gops-tile__link"<?php echo GridRenderer::link_target( $tile_url ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed attribute markup. ?> href="<?php echo esc_url( $tile_url ); ?>"><?php echo esc_html( $plugin_name ); ?></a>
                     <?php else : ?>
                         <span class="gops-tile__link"><?php echo esc_html( $plugin_name ); ?></span>
                     <?php endif; ?>
@@ -183,10 +183,10 @@ class SuiteMenu {
                         <?php if ( $has_update && current_user_can( 'update_plugins' ) && ! empty( $update_file ) ) : ?>
                             <?php if ( ! empty( $item['update_requires_license'] ) && ! empty( $item['update_activation_url'] ) ) : ?>
                                 <span class="gops-update-notice">Activate your license to get updates.</span>
-                                <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['update_activation_url'] ); ?>">Activate License</a>
+                                <a class="button button-primary"<?php echo GridRenderer::link_target( $item['update_activation_url'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed attribute markup. ?> href="<?php echo esc_url( $item['update_activation_url'] ); ?>">Activate License</a>
                             <?php elseif ( ! empty( $item['update_requires_license'] ) ) : ?>
                                 <span class="gops-update-notice">Upgrade your plan or renew your license to install this update.</span>
-                                <a class="button button-primary" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['update_upgrade_url'] ); ?>">Upgrade to Update</a>
+                                <a class="button button-primary"<?php echo GridRenderer::link_target( $item['update_upgrade_url'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed attribute markup. ?> href="<?php echo esc_url( $item['update_upgrade_url'] ); ?>">Upgrade to Update</a>
                             <?php elseif ( $has_package ) : ?>
                                 <button class="button button-primary gops-action-button" type="button" data-gops-action="update" data-gops-plugin-file="<?php echo esc_attr( $update_file ); ?>" data-gops-slug="<?php echo esc_attr( $slug ); ?>">Update Now</button>
                             <?php elseif ( ! $is_active && ! empty( $item['premium_file'] ) && $item['premium_file'] === $update_file ) : ?>
@@ -214,7 +214,7 @@ class SuiteMenu {
                 <?php if ( ! empty( $item['license']['url'] ) || ! empty( $item['marketing_url'] ) ) : ?>
                 <div class="gops-tile__links">
                     <?php if ( ! empty( $item['license']['url'] ) ) : ?>
-                        <a class="gops-link gops-tile__license-link" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['license']['url'] ); ?>"><?php echo esc_html( $item['license']['link'] ); ?></a>
+                        <a class="gops-link gops-tile__license-link"<?php echo GridRenderer::link_target( $item['license']['url'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed attribute markup. ?> href="<?php echo esc_url( $item['license']['url'] ); ?>"><?php echo esc_html( $item['license']['link'] ); ?></a>
                     <?php endif; ?>
                     <?php if ( ! empty( $item['marketing_url'] ) ) : ?>
                         <a class="gops-link gops-tile__learn-more" target="_blank" rel="noopener noreferrer" href="<?php echo esc_url( $item['marketing_url'] ); ?>">Learn More →</a>

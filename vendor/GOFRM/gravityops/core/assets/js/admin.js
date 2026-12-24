@@ -300,6 +300,10 @@
 		initTableFilters();
 	}
 
+	// The number of the last article request, and the article the server put on the page.
+	let docsRequest = 0;
+	let firstDocsButton = null;
+
 	function setDocsLoading(docsRoot, isLoading) {
 		if (!docsRoot) {
 			return;
@@ -354,25 +358,73 @@
 		}
 	}
 
+	function getDocsScrollTop(element) {
+		// Matches the sticky offset used by the docs nav/TOC.
+		const offset = 42;
+		return Math.max(
+			0,
+			element.getBoundingClientRect().top + window.pageYOffset - offset
+		);
+	}
+
 	function scrollDocsArticleIntoView(docsRoot) {
 		const article = qs('.gops-docs__article', docsRoot);
 		if (!article) {
 			return;
 		}
 
-		// Matches the sticky offset used by the docs nav/TOC.
-		const offset = 42;
-		const top = Math.max(
-			0,
-			article.getBoundingClientRect().top + window.pageYOffset - offset
-		);
-
 		// Only pull the page up when the new article starts above the viewport;
 		// otherwise the whole doc is already visible and scrolling would jar.
-		if (window.pageYOffset <= top) {
-			return;
+		const top = getDocsScrollTop(article);
+		if (window.pageYOffset > top) {
+			scrollDocsTo(top);
 		}
+	}
 
+	// What GitHub makes of a heading, without the difference one or two hyphens make.
+	function getDocsHeadingKey(text) {
+		return text
+			.trim()
+			.toLowerCase()
+			.replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')
+			.replace(/[\s-]+/g, '-')
+			.replace(/^-|-$/g, '');
+	}
+
+	// Find a heading in the open article by its ID, or by the anchor GitHub gives it: "1.2 Setup" has the
+	// ID "1-2-setup" here and "12-setup" there.
+	function findDocsHeading(docsRoot, anchor) {
+		if (!anchor) {
+			return null;
+		}
+		const key = getDocsHeadingKey(anchor);
+		return (
+			qsa('.gops-docs__body [id]', docsRoot).find(function (item) {
+				return item.id === anchor;
+			}) ||
+			qsa(
+				'.gops-docs__body h2[id], .gops-docs__body h3[id], .gops-docs__body h4[id]',
+				docsRoot
+			).find(function (item) {
+				return key && getDocsHeadingKey(item.textContent) === key;
+			}) ||
+			null
+		);
+	}
+
+	// Move to a heading in the open article. Returns false when it has no such heading.
+	function revealDocsAnchor(docsRoot, anchor) {
+		const heading = findDocsHeading(docsRoot, anchor);
+		if (!heading) {
+			return false;
+		}
+		heading.setAttribute('tabindex', '-1');
+		heading.focus({ preventScroll: true });
+		scrollDocsTo(getDocsScrollTop(heading));
+		return true;
+	}
+
+	function scrollDocsTo(top) {
 		const reduceMotion =
 			window.matchMedia &&
 			window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -440,9 +492,35 @@
 		}
 	}
 
-	function loadDocsButton(button, updateHash) {
+	// Add an article to the browser's history, so Back returns to the one before it.
+	function pushDocsAddress(docId, anchor) {
+		const hash = '#' + (docId || '') + (anchor ? '/' + anchor : '');
+		if (hash !== window.location.hash) {
+			window.history.pushState(
+				null,
+				'',
+				window.location.pathname + window.location.search + hash
+			);
+		}
+	}
+
+	function loadDocsButton(button, updateHash, anchor) {
 		const docsRoot = button.closest('.gops-docs');
-		if (!docsRoot || button.classList.contains('is-active')) {
+		if (!docsRoot) {
+			return;
+		}
+		// Back can ask for another article while one is loading. Only the last one asked for is shown.
+		docsRequest += 1;
+		const request = docsRequest;
+		if (button.classList.contains('is-active')) {
+			setDocsLoading(docsRoot, false);
+			if (updateHash && findDocsHeading(docsRoot, anchor)) {
+				pushDocsAddress(
+					button.getAttribute('data-gops-doc-id'),
+					anchor
+				);
+			}
+			revealDocsAnchor(docsRoot, anchor);
 			return;
 		}
 
@@ -461,24 +539,18 @@
 			token,
 		})
 			.done(function (resp) {
+				if (request !== docsRequest) {
+					return;
+				}
 				if (resp && resp.success) {
+					if (updateHash) {
+						pushDocsAddress(resp.data.id, anchor);
+					}
 					renderDocsArticle(docsRoot, resp.data || {});
 					renderDocsToc(docsRoot, resp.data || {});
 					activateDocsButton(docsRoot, button);
-					scrollDocsArticleIntoView(docsRoot);
-					if (
-						updateHash &&
-						window.history &&
-						window.history.replaceState
-					) {
-						window.history.replaceState(
-							null,
-							'',
-							window.location.pathname +
-								window.location.search +
-								'#' +
-								(resp.data.id || '')
-						);
+					if (!revealDocsAnchor(docsRoot, anchor)) {
+						scrollDocsArticleIntoView(docsRoot);
 					}
 				} else {
 					const msg =
@@ -488,13 +560,18 @@
 				}
 			})
 			.fail(function (resp) {
+				if (request !== docsRequest) {
+					return;
+				}
 				showNotice(
 					'error',
 					getAjaxErrorMessage(resp, 'Unable to load documentation.')
 				);
 			})
 			.always(function () {
-				setDocsLoading(docsRoot, false);
+				if (request === docsRequest) {
+					setDocsLoading(docsRoot, false);
+				}
 			});
 	}
 
@@ -799,6 +876,52 @@
 			return;
 		}
 
+		const docLink = e.target.closest('a[data-gops-doc-link]');
+		if (docLink) {
+			// Leave "open in a new tab" clicks to the browser; the link's hash opens the doc there.
+			if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+				return;
+			}
+			const root = docLink.closest('.gops-docs');
+			const path = docLink.getAttribute('data-gops-doc-link');
+			const navLink = qsa('.gops-docs__nav-link', root).find(
+				function (item) {
+					return item.getAttribute('data-gops-doc-path') === path;
+				}
+			);
+			if (!navLink) {
+				return;
+			}
+			e.preventDefault();
+			if (!root.classList.contains('is-loading')) {
+				loadDocsButton(
+					navLink,
+					true,
+					docLink.getAttribute('data-gops-doc-anchor')
+				);
+			}
+			return;
+		}
+
+		// A link to a heading of the open article. Its own address would name the heading but not the article,
+		// so a reload or Back could not tell which article to show.
+		const headingLink = e.target.closest(
+			'.gops-docs__toc a[href^="#"], .gops-docs__body a[href^="#"]'
+		);
+		if (headingLink) {
+			if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+				return;
+			}
+			const root = headingLink.closest('.gops-docs');
+			const anchor = headingLink.getAttribute('href').slice(1);
+			if (findDocsHeading(root, anchor)) {
+				e.preventDefault();
+				pushDocsAddress(qs('.gops-docs__article', root).id, anchor);
+				revealDocsAnchor(root, anchor);
+			}
+			return;
+		}
+
 		const button = e.target.closest('.gops-docs__nav-link');
 		if (!button) {
 			return;
@@ -865,7 +988,12 @@
 
 		const link = tile.querySelector('.gops-tile__link');
 		if (link && link.href) {
-			window.open(link.href, '_blank', 'noopener,noreferrer');
+			// Same tab as the title link, keeping Ctrl/Cmd-click for a new one.
+			if (e.ctrlKey || e.metaKey) {
+				window.open(link.href, '_blank', 'noopener,noreferrer');
+			} else {
+				window.location.assign(link.href);
+			}
 		}
 	});
 
@@ -1213,8 +1341,11 @@
 			const isActive = pageParam.endsWith('-' + t.id);
 			a.className = 'gops-tab' + (isActive ? ' is-active' : '');
 			a.href = t.url || t.href;
-			a.target = '_blank';
-			a.rel = 'noopener noreferrer';
+			// Tabs stay in place; only a tab that leaves the site opens a new one.
+			if (a.host !== window.location.host) {
+				a.target = '_blank';
+				a.rel = 'noopener noreferrer';
+			}
 			a.textContent = t.label;
 			nav.appendChild(a);
 		});
@@ -1228,11 +1359,18 @@
 		);
 	}
 
+	// Open the article the address names, on page load and on Back or Forward.
 	function restoreDocsFromHash() {
 		if (!window.location.hash) {
+			// The address before the first click: the article the page came with.
+			if (firstDocsButton) {
+				loadDocsButton(firstDocsButton, false);
+			}
 			return;
 		}
-		const docId = window.location.hash.replace(/^#/, '');
+		// "#doc-id", or "#doc-id/heading" from a link in another doc.
+		const target = window.location.hash.replace(/^#/, '').split('/');
+		const docId = target[0];
 		if (!docId) {
 			return;
 		}
@@ -1240,8 +1378,33 @@
 			return item.getAttribute('data-gops-doc-id') === docId;
 		});
 		if (button) {
-			loadDocsButton(button, false);
+			loadDocsButton(button, false, target[1]);
+			return;
 		}
+		// A plugin with a single doc has no list to choose from.
+		const article = qs('.gops-docs__article');
+		if (article && article.id === docId) {
+			revealDocsAnchor(article.closest('.gops-docs'), target[1]);
+		}
+	}
+
+	function initDocs() {
+		if (!qs('.gops-docs')) {
+			return;
+		}
+		firstDocsButton = qs('.gops-docs__nav-link.is-active');
+		window.addEventListener('popstate', function () {
+			restoreDocsFromHash();
+			// Back from a heading to the article it is in. On page load the browser keeps the position itself.
+			const docsRoot = qs('.gops-docs');
+			const hash = window.location.hash;
+			const isArticle =
+				!hash || hash === '#' + qs('.gops-docs__article').id;
+			if (isArticle && !docsRoot.classList.contains('is-loading')) {
+				scrollDocsArticleIntoView(docsRoot);
+			}
+		});
+		restoreDocsFromHash();
 	}
 
 	// Run DOM adjustments
@@ -1249,13 +1412,13 @@
 		document.addEventListener('DOMContentLoaded', function () {
 			styleFreemius();
 			moveNotices();
-			restoreDocsFromHash();
+			initDocs();
 			triggerBackgroundRefresh();
 		});
 	} else {
 		styleFreemius();
 		moveNotices();
-		restoreDocsFromHash();
+		initDocs();
 		triggerBackgroundRefresh();
 	}
 

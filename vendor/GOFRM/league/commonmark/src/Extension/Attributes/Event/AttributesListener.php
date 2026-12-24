@@ -21,6 +21,8 @@ use GOFRM\League\CommonMark\Extension\Attributes\Util\AttributesHelper;
 use GOFRM\League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use GOFRM\League\CommonMark\Extension\CommonMark\Node\Block\ListBlock;
 use GOFRM\League\CommonMark\Extension\CommonMark\Node\Block\ListItem;
+use GOFRM\League\CommonMark\Extension\DescriptionList\Node\Description;
+use GOFRM\League\CommonMark\Node\Block\Paragraph;
 use GOFRM\League\CommonMark\Node\Inline\AbstractInline;
 use GOFRM\League\CommonMark\Node\Node;
 
@@ -71,6 +73,11 @@ final class AttributesListener
             if ($target instanceof Node) {
                 $parent = $target->parent();
                 if ($parent instanceof ListItem && $parent->parent() instanceof ListBlock && $parent->parent()->isTight()) {
+                    $target = $parent;
+                }
+
+                // The paragraphs of a tight description are rendered without their <p> tags
+                if ($target instanceof Paragraph && $parent instanceof Description && $parent->isTight()) {
                     $target = $parent;
                 }
 

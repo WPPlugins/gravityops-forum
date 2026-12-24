@@ -4,7 +4,7 @@ Tags: gravityforms, gravity-forms, forum, community, discussion board
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.7
+Stable tag: 1.3.8
 License: GPLv2
 License URI: https://brightleafdigital.io/gravityops-forum/
 
@@ -135,6 +135,19 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 
 == Changelog ==
 
+= 1.3.8 | Dec 24, 2026 =
+- Security and privacy improvements. We recommend that all sites update.
+- Text written by forum members is now always treated as plain text in notifications and on edit screens.
+- Premium: emails to followers now follow each member's current forum access, so some followers may stop receiving mail. Follows are kept, and mail resumes if access returns.
+- Premium: fixed forum notifications that were not sent correctly when Gravity Forms sends notifications in the background.
+- Fixed a fatal error on forum pages that have no topic form or reply form.
+- Fixed topics posted in a forum whose slug is a number landing in another forum. Topics that are already in the wrong forum stay there; move them by hand.
+- Fixed topic tags not being saved on the Free and Pro plans, and a form that is already assigned not being accepted for a second forum there.
+- Deleting a topic's last reply now restores the topic's previous last-post time, and the reply moderation action no longer accepts a topic.
+- Visitors no longer see Edit, Lock and Delete buttons on posts by guests. The buttons never worked for them.
+- Links between the plugin's own screens open in the same browser tab, and uninstalling removes data that used to stay behind.
+- Updated the GravityOps shared library to 2.6.1: plugin tabs and dashboard tiles open in the same browser tab; articles in the Docs tab can link to each other, show images and work with the Back button; and a plugin that cannot start shows a notice instead of taking the site down.
+
 = 1.3.7 | Dec 17, 2026 =
 - Fixed PHP warnings on pages that use Gravity Forms merge tags outside a form entry, such as documentation pages. Forum merge tags on those pages are now left as written instead of being blanked out.
 - Removed deprecated jQuery calls that logged warnings in the browser console on newer WordPress versions.
@@ -150,10 +163,3 @@ BrightLeaf Digital: [Privacy Policy](https://brightleafdigital.io/privacy/). Tru
 = 1.3.4 | Dec 13, 2026 =
 - Fixed a fatal error that could stop the plugin from loading on PHP 8.0 and 8.1 because a bundled library required PHP 8.2. Every release is now checked against the plugin's minimum PHP version.
 - Updated the GravityOps shared library to 2.3.0: if a plugin update leaves GravityOps plugins inactive, the dashboard offers to turn them back on, for the whole network or for the sites they were active on; the data GravityOps plugins share is removed when the last of them is uninstalled; and dashboard actions keep working while GravityOps plugins with different library versions are installed side by side.
-
-= 1.3.3 | Dec 9, 2026 =
-- Premium: forums can now close inactive topics automatically and move them, with their replies, to another forum such as an archive. Choose the number of days for each, and whether they count from the latest post or from when the topic was started. Sticky topics are left alone, and reopening a closed topic starts its days again.
-- Premium: moderators can move a topic to another forum they moderate from the topic page.
-- Links to a topic that moved to another forum now take visitors to its new address instead of a "Page not found" page.
-- Removed a premium-only check that was left in the free version. Nothing changes in how either version works.
-- Updated the GravityOps shared library: updating a plugin from the GravityOps dashboard now shows the maintenance page while files are replaced, so other requests do not fail mid-update, and Update All clears the notices of plugins it updated and names any it could not update. The product catalog also rejects outdated signing keys on every site, and seasonal offer notices display with their intended styling.

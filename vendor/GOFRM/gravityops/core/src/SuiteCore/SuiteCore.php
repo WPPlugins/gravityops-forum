@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SuiteCore {
 
-	public const VERSION = '2.4.0';
+	public const VERSION = '2.6.1';
 
 	private const STATE_KEY = 'gravityops_suite_core_state';
 
@@ -524,7 +524,10 @@ class SuiteCore {
 				continue;
 			}
 			$property = $reflection->getProperty( 'local_instance' );
-			$property->setAccessible( true );
+			// Needed before PHP 8.1, deprecated since 8.5.
+			if ( PHP_VERSION_ID < 80100 ) {
+				$property->setAccessible( true );
+			}
 			$instance = $property->getValue();
 			if ( is_object( $instance ) && $instance !== $this && method_exists( $instance, 'shell' ) ) {
 				$this->shell->inherit_registrations( $instance->shell() );
@@ -619,7 +622,10 @@ class SuiteCore {
 			unset( $error );
 			return false;
 		}
-		$property->setAccessible( true );
+		// Needed before PHP 8.1, deprecated since 8.5.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$property->setAccessible( true );
+		}
 		return (bool) $property->getValue( $provider );
 	}
 

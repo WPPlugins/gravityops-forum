@@ -16,7 +16,7 @@ Each set has:
 -   **Audience keys** (Premium): see [Private audiences](#private-audiences).
 -   **Applies to all forums** (Premium): see [All-forums sets](#all-forums-sets).
 
-The table shows each set's permissions, audience keys, mapped roles, and the forums that use it (**Used By**, with links that open the forum's board in a new tab).
+The table shows each set's permissions, audience keys, mapped roles, and the forums that use it (**Used By**, with links to the forum's board).
 
 ### Forum Capabilities
 

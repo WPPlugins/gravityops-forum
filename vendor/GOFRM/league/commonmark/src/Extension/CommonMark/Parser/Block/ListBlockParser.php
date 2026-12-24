@@ -16,6 +16,8 @@ namespace GOFRM\League\CommonMark\Extension\CommonMark\Parser\Block;
 use GOFRM\League\CommonMark\Extension\CommonMark\Node\Block\ListBlock;
 use GOFRM\League\CommonMark\Extension\CommonMark\Node\Block\ListData;
 use GOFRM\League\CommonMark\Extension\CommonMark\Node\Block\ListItem;
+use GOFRM\League\CommonMark\Extension\DescriptionList\Node\Description;
+use GOFRM\League\CommonMark\Extension\DescriptionList\Node\DescriptionList;
 use GOFRM\League\CommonMark\Node\Block\AbstractBlock;
 use GOFRM\League\CommonMark\Parser\Block\AbstractBlockContinueParser;
 use GOFRM\League\CommonMark\Parser\Block\BlockContinue;
@@ -87,7 +89,16 @@ final class ListBlockParser extends AbstractBlockContinueParser
     private static function endsWithBlankLine(AbstractBlock $block): bool
     {
         $next = $block->next();
+        if (! $next instanceof AbstractBlock || $block->getEndLine() === $next->getStartLine() - 1) {
+            return false;
+        }
 
-        return $next instanceof AbstractBlock && $block->getEndLine() !== $next->getStartLine() - 1;
+        // Neighboring descriptions end up in the same list, so the blank line is inside that list
+        return ! (self::isDescription($block) && self::isDescription($next));
+    }
+
+    private static function isDescription(AbstractBlock $block): bool
+    {
+        return $block instanceof Description || $block instanceof DescriptionList;
     }
 }

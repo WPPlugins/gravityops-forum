@@ -167,7 +167,7 @@ if ( gravityops_forum_can( 'moderate', $forum_id ) ) {
 ?>
 
     <?php 
-if ( get_current_user_id() === (int) $topic['created_by'] && !gravityops_forum_can( 'moderate', $forum_id ) ) {
+if ( is_user_logged_in() && get_current_user_id() === (int) $topic['created_by'] && !gravityops_forum_can( 'moderate', $forum_id ) ) {
     $is_locked = gform_get_meta( $topic['id'], GRAVITYOPS_FORUM_PREFIX . 'is_locked' );
     $locked_by_moderator = gform_get_meta( $topic['id'], GRAVITYOPS_FORUM_PREFIX . 'locked_by_moderator' );
     ?>
@@ -252,8 +252,9 @@ echo wp_kses_post( $addon->get_user_avatar_markup( $topic['created_by'] ) );
 	                </div>
 	                <div class="gofrm-author-name">
 	                    <?php 
+// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
 echo $addon->get_user_profile_link_markup( $topic['created_by'] );
-// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
+// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 ?>
 	                </div>
 	            </div>
@@ -266,6 +267,7 @@ if ( !$assignment ) {
     $assignment = $addon->get_assigned_form( 'topic', $forum_id );
 }
 $content_field_id = $assignment['meta']['content_field'] ?? 0;
+// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper runs wp_kses_post().
 echo $addon->format_post_body( $topic[$content_field_id] ?? '' );
 ?>
                 </div>
@@ -296,7 +298,7 @@ if ( !empty( $forum_posts ) ) {
         echo esc_html( $forum_post['date_created'] );
         ?></span>
                         <?php 
-        if ( gravityops_forum_can( 'moderate', $forum_id ) || get_current_user_id() === (int) $forum_post['created_by'] && gravityops_forum_can( 'edit_own', $forum_id ) ) {
+        if ( gravityops_forum_can( 'moderate', $forum_id ) || is_user_logged_in() && get_current_user_id() === (int) $forum_post['created_by'] && gravityops_forum_can( 'edit_own', $forum_id ) ) {
             ?>
                             <div class="gofrm-post-actions">
                                 <button class="button gofrm-edit-post" data-type="reply" data-id="<?php 
@@ -323,8 +325,9 @@ if ( !empty( $forum_posts ) ) {
 	                            </div>
 	                            <div class="gofrm-author-name">
 	                                <?php 
+        // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
         echo $addon->get_user_profile_link_markup( $forum_post['created_by'] );
-        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
+        // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
         ?>
 	                            </div>
 	                        </div>
@@ -336,6 +339,7 @@ if ( !empty( $forum_posts ) ) {
             $reply_assignment = $addon->get_assigned_form( 'reply', $forum_id );
         }
         $reply_content_field_id = $reply_assignment['meta']['content_field'] ?? 0;
+        // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper runs wp_kses_post().
         echo $addon->format_post_body( $forum_post[$reply_content_field_id] ?? '' );
         ?>
                             </div>
@@ -395,13 +399,10 @@ if ( function_exists( 'gravityops_forum_can' ) && !gravityops_forum_can( 'reply'
         foreach ( $reply_assignments as $reply_asgn ) {
             gravity_form( $reply_asgn['form_id'], false, false );
         }
+    } elseif ( $addon->current_user_can_manage_access() ) {
+        echo '<p>No active form is configured for replies. You see this because you are an administrator.</p>';
     } else {
-        $caps = $addon->get_permissions();
-        if ( current_user_can( 'manage_options' ) || !empty( $caps ) && current_user_can( $caps[0] ) ) {
-            echo '<p>No active form is configured for replies. You see this because you are an administrator.</p>';
-        } else {
-            echo '<p>Posting has been disabled temporarily.</p>';
-        }
+        echo '<p>Posting has been disabled temporarily.</p>';
     }
 }
 ?>

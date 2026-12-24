@@ -27,5 +27,6 @@ return array(
     'Gravity_Ops_Forum_Sitemap_Provider' => $baseDir . '/includes/class-gravity-ops-forum-sitemap-provider.php',
     'Gravity_Ops_Forum_Subscriptions' => $baseDir . '/includes/class-gravity-ops-forum-subscriptions.php',
     'Gravity_Ops_Forum_Topic_Lifecycle' => $baseDir . '/includes/class-gravity-ops-forum-topic-lifecycle.php',
+    'Gravity_Ops_Forum_Visitor_Text' => $baseDir . '/includes/class-gravity-ops-forum-visitor-text.php',
     'Gravity_Ops_Forum_Yoast_Sitemap_Provider' => $baseDir . '/includes/class-gravity-ops-forum-yoast-sitemap-provider.php',
 );

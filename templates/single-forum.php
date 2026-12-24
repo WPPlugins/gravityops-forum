@@ -158,13 +158,10 @@ if ( gravityops_forum_can( 'post', (int) $forum['id'] ) ) {
         foreach ( $assignments as $assignment ) {
             gravity_form( $assignment['form_id'], false, false );
         }
+    } elseif ( $addon->current_user_can_manage_access() ) {
+        echo '<p>No active form is configured for this forum. You see this because you are an administrator.</p>';
     } else {
-        $caps = $addon->get_permissions();
-        if ( current_user_can( 'manage_options' ) || !empty( $caps ) && current_user_can( $caps[0] ) ) {
-            echo '<p>No active form is configured for this forum. You see this because you are an administrator.</p>';
-        } else {
-            echo '<p>Posting has been disabled temporarily.</p>';
-        }
+        echo '<p>Posting has been disabled temporarily.</p>';
     }
     ?>
         </div>
@@ -234,9 +231,11 @@ if ( empty( $topics ) ) {
         ?>
                                 </a>
                                 <div class="gofrm-topic-meta">
-                                    By <?php 
+                                    By
+                                    <?php 
+        // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
         echo $addon->get_user_profile_link_markup( $topic['created_by'] );
-        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The helper escapes the name and URL.
+        // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
         ?>
                                     , <?php 
         echo esc_html( human_time_diff( strtotime( $topic['date_created'] ), time() ) );

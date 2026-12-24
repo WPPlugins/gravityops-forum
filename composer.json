@@ -8,8 +8,14 @@
     }
   },
   "require": {
-    "gravityops/core": "2.4.0@stable",
+    "gravityops/core": "2.6.1@stable",
     "freemius/wordpress-sdk": "2.13.5"
+  },
+  "require-dev": {
+    "doctrine/instantiator": "^1.5",
+    "phpunit/phpunit": "^9.6",
+    "wp-phpunit/wp-phpunit": "^7.2",
+    "yoast/phpunit-polyfills": "^3.0"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
@@ -65,5 +71,19 @@
     "classmap": [
       "includes/"
     ]
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "GravityOps\\Forum\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": [
+      "@test:php",
+      "@test:js"
+    ],
+    "test:php": "phpunit",
+    "test:js": "node --test \"tests/js/*Test.js\"",
+    "test:integration": "bash tests/bin/integration.sh"
   }
 }

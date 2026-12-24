@@ -126,7 +126,10 @@ class AdminShell {
                 continue;
             }
             $property = $reflection->getProperty( $name );
-            $property->setAccessible( true );
+            // Needed before PHP 8.1, deprecated since 8.5.
+            if ( PHP_VERSION_ID < 80100 ) {
+                $property->setAccessible( true );
+            }
             $registrations = $property->getValue( $previous );
             if ( ! is_array( $registrations ) ) {
                 continue;
@@ -714,7 +717,7 @@ class AdminShell {
         }
         echo '</ul>';
         echo '<div style="margin-top: 20px;">';
-        echo '<a class="button button-primary" target="_blank" rel="noopener noreferrer" href="' . esc_url( admin_url( 'admin.php?page=gravity_ops_support' ) ) . '">Grant Support Access</a>';
+        echo '<a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=gravity_ops_support' ) ) . '">Grant Support Access</a>';
         echo '</div>';
         echo '</div>';
     }
@@ -1254,7 +1257,7 @@ class AdminShell {
                 $tab_type  = $tab['type'] ?? 'render';
                 $href      = ( 'link' === $tab_type ) ? ( $tab['url'] ?? '#' ) : add_query_arg( 'tab', $id, $base_url );
 
-                echo '<a class="gops-tab' . ( $is_active ? ' is-active' : '' ) . '" target="_blank" rel="noopener noreferrer" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+                echo '<a class="gops-tab' . ( $is_active ? ' is-active' : '' ) . '"' . GridRenderer::link_target( $href ) . ' href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- link_target() returns fixed attribute markup.
             }
             echo '</nav>';
         }

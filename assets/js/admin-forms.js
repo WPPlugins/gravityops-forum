@@ -234,6 +234,12 @@ jQuery(document).ready(function ($) {
 		);
 	});
 
+	// A disabled select is not submitted, and the server needs the locked mapping too.
+	$assignmentForm.on('submit', function () {
+		$mappingSelects.prop('disabled', false);
+		$regDefaultRole.prop('disabled', false);
+	});
+
 	$('.gofrm-cancel-assignment').on('click', function (e) {
 		e.preventDefault();
 		$addAssignmentForm.hide();

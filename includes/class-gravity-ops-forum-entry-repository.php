@@ -385,10 +385,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 
 		if ( ! $forum_id ) {
 			// Try to find context from POST/GET or query vars if not in entry yet
-			$forum_id = rgpost( Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' ) ?: rgget( 'forum_id' );
-			if ( ! $forum_id ) {
-				$forum_id = get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'forum' );
-			}
+			$forum_id = $this->get_requested_forum();
 		}
 
 		if ( $forum_id && ! is_numeric( $forum_id ) ) {
@@ -437,6 +434,9 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			$tags_field_id = is_array( $feed_meta['topicTags'] ) ? ( $feed_meta['topicTags']['tags'] ?? 0 ) : $feed_meta['topicTags'];
 		} elseif ( $assignment && ! empty( $assignment['meta']['tags_field'] ) ) {
 			$tags_field_id = $assignment['meta']['tags_field'];
+		} elseif ( ! empty( $feed_meta['meta']['tags_field'] ) ) {
+			// Without feeds, the add-on passes the form assignment itself.
+			$tags_field_id = $feed_meta['meta']['tags_field'];
 		}
 
 		if ( $tags_field_id && ! empty( $entry[ $tags_field_id ] ) ) {
@@ -619,10 +619,7 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 			}
 		}
 
-		$forum_id = rgpost( Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' ) ?: rgget( 'forum_id' );
-		if ( ! $forum_id ) {
-			$forum_id = get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'forum' );
-		}
+		$forum_id = $this->get_requested_forum();
 
 		if ( $forum_id ) {
 			$existing_forum_id = gform_get_meta( $entry['id'], Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' );
@@ -630,6 +627,26 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 				gform_update_meta( $entry['id'], Gravity_Ops_Forum_Addon::PREFIX . 'forum_id', $forum_id );
 			}
 		}
+	}
+
+	/**
+	 * Get the forum the current request is about.
+	 *
+	 * The page address holds the forum's slug. It is looked up here, because a slug that is a number,
+	 * such as "2026", would later be taken for a forum ID.
+	 *
+	 * @return int|string The forum ID, or what the request holds when no forum has that slug.
+	 */
+	private function get_requested_forum() {
+		$forum_id = rgpost( Gravity_Ops_Forum_Addon::PREFIX . 'forum_id' ) ?: rgget( 'forum_id' );
+		if ( $forum_id ) {
+			return $forum_id;
+		}
+
+		$slug  = get_query_var( Gravity_Ops_Forum_Addon::PREFIX . 'forum' );
+		$forum = $slug ? $this->get_forum_by_slug( $slug ) : null;
+
+		return $forum ? (int) $forum['id'] : $slug;
 	}
 
 	/**
@@ -666,47 +683,19 @@ class Gravity_Ops_Forum_Entry_Repository implements Gravity_Ops_Forum_Repository
 				];
 				$this->trash_entries_in_batches( $reply_form_ids, $search_criteria );
 			}
-		} elseif ( 'post' === $type ) {
+		}
+
+		$deleted = GFAPI::update_entry_property( $entity_id, 'status', 'trash' );
+
+		if ( 'post' === $type ) {
+			// Put the topic's last post time back to the latest reply that is left.
 			$topic_id = (int) gform_get_meta( $entity_id, Gravity_Ops_Forum_Addon::PREFIX . 'topic_id' );
 			if ( $topic_id ) {
-				// Roll back last post date.
-				$reply_form_ids = $this->get_form_ids_by_type( 'reply' );
-				$latest_reply   = GFAPI::get_entries(
-					$reply_form_ids,
-					[
-						'status'        => 'active',
-						'field_filters' => [
-							[
-								'key'   => Gravity_Ops_Forum_Addon::PREFIX . 'topic_id',
-								'value' => $topic_id,
-							],
-							[
-								'key'   => Gravity_Ops_Forum_Addon::PREFIX . 'is_post',
-								'value' => 1,
-							],
-							[
-								'key'      => 'id',
-								'operator' => '!=',
-								'value'    => $entity_id,
-							],
-						],
-					],
-					[
-						'key'       => 'date_created',
-						'direction' => 'DESC',
-					],
-					[ 'page_size' => 1 ]
-				);
-
-				if ( ! empty( $latest_reply ) ) {
-					gform_update_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'last_post_at', $latest_reply[0]['date_created'] );
-				} else {
-					$topic = GFAPI::get_entry( $topic_id );
-					gform_update_meta( $topic_id, Gravity_Ops_Forum_Addon::PREFIX . 'last_post_at', $topic['date_created'] );
-				}
+				$this->refresh_topic_last_post_at( $topic_id );
 			}
 		}
-		return GFAPI::update_entry_property( $entity_id, 'status', 'trash' );
+
+		return $deleted;
 	}
 
 	/**

@@ -69,7 +69,7 @@ class Gravity_Ops_Forum_Shortcodes {
             include $template_path;
         }
         unset($GLOBALS[Gravity_Ops_Forum_Addon::PREFIX . 'is_shortcode']);
-        return ob_get_clean();
+        return Gravity_Ops_Forum_Visitor_Text::protect_html( (string) ob_get_clean() );
     }
 
     /**
@@ -161,7 +161,7 @@ class Gravity_Ops_Forum_Shortcodes {
             include $template_path;
         }
         unset($GLOBALS[Gravity_Ops_Forum_Addon::PREFIX . 'is_shortcode']);
-        return ob_get_clean();
+        return Gravity_Ops_Forum_Visitor_Text::protect_html( (string) ob_get_clean() );
     }
 
     /**
@@ -233,7 +233,7 @@ class Gravity_Ops_Forum_Shortcodes {
             include $template_path;
         }
         unset($GLOBALS[Gravity_Ops_Forum_Addon::PREFIX . 'is_shortcode']);
-        return ob_get_clean();
+        return Gravity_Ops_Forum_Visitor_Text::protect_html( (string) ob_get_clean() );
     }
 
     /**
@@ -273,7 +273,7 @@ class Gravity_Ops_Forum_Shortcodes {
         if ( file_exists( $template_path ) ) {
             include $template_path;
         }
-        return ob_get_clean();
+        return Gravity_Ops_Forum_Visitor_Text::protect_html( (string) ob_get_clean() );
     }
 
     /**

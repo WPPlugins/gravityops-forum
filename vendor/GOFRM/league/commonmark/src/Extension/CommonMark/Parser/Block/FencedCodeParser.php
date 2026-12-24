@@ -17,11 +17,12 @@ use GOFRM\League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use GOFRM\League\CommonMark\Parser\Block\AbstractBlockContinueParser;
 use GOFRM\League\CommonMark\Parser\Block\BlockContinue;
 use GOFRM\League\CommonMark\Parser\Block\BlockContinueParserInterface;
+use GOFRM\League\CommonMark\Parser\Block\BlockContinueParserWithFastPathInterface;
 use GOFRM\League\CommonMark\Parser\Cursor;
 use GOFRM\League\CommonMark\Util\ArrayCollection;
 use GOFRM\League\CommonMark\Util\RegexHelper;
 
-final class FencedCodeParser extends AbstractBlockContinueParser
+final class FencedCodeParser extends AbstractBlockContinueParser implements BlockContinueParserWithFastPathInterface
 {
     /** @psalm-readonly */
     private FencedCode $block;
@@ -38,6 +39,23 @@ final class FencedCodeParser extends AbstractBlockContinueParser
     public function getBlock(): FencedCode
     {
         return $this->block;
+    }
+
+    public function tryContinueWithoutCursor(string $line): bool
+    {
+        // An indented fence strips up to its offset from each line, which needs the cursor's column tracking
+        if ($this->block->getOffset() !== 0) {
+            return false;
+        }
+
+        // Only lines containing the fence character could close the block
+        if (\strpos($line, $this->block->getChar()) !== false) {
+            return false;
+        }
+
+        $this->addLine($line);
+
+        return true;
     }
 
     public function tryContinue(Cursor $cursor, BlockContinueParserInterface $activeBlockParser): ?BlockContinue

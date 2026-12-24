@@ -4,7 +4,7 @@
 
 namespace GOFRM\Composer\Autoload;
 
-class ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3
+class ComposerStaticInitf12793b50164579dfa9e0134e9b5865d
 {
     public static $files = array (
         'aaf8029d4c24a163ec29888953a8eb3b' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -83,6 +83,7 @@ class ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\SuiteMenu' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/SuiteMenu.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\SurveyPrompter' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/SurveyPrompter.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Admin\\TrustedLogin' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Admin/TrustedLogin.php',
+        'GOFRM\\GravityOps\\Core\\SuiteCore\\BootGuard' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/BootGuard.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CampaignValidator' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CampaignValidator.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogCache' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogCache.php',
         'GOFRM\\GravityOps\\Core\\SuiteCore\\Catalog\\CatalogClient' => __DIR__ . '/..' . '/gravityops/core/src/SuiteCore/Catalog/CatalogClient.php',
@@ -362,6 +363,7 @@ class ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3
         'GOFRM\\League\\CommonMark\\Parser\\Block\\AbstractBlockContinueParser' => __DIR__ . '/..' . '/league/commonmark/src/Parser/Block/AbstractBlockContinueParser.php',
         'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockContinue' => __DIR__ . '/..' . '/league/commonmark/src/Parser/Block/BlockContinue.php',
         'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockContinueParserInterface' => __DIR__ . '/..' . '/league/commonmark/src/Parser/Block/BlockContinueParserInterface.php',
+        'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockContinueParserWithFastPathInterface' => __DIR__ . '/..' . '/league/commonmark/src/Parser/Block/BlockContinueParserWithFastPathInterface.php',
         'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockContinueParserWithInlinesInterface' => __DIR__ . '/..' . '/league/commonmark/src/Parser/Block/BlockContinueParserWithInlinesInterface.php',
         'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockStart' => __DIR__ . '/..' . '/league/commonmark/src/Parser/Block/BlockStart.php',
         'GOFRM\\League\\CommonMark\\Parser\\Block\\BlockStartParserInterface' => __DIR__ . '/..' . '/league/commonmark/src/Parser/Block/BlockStartParserInterface.php',
@@ -521,9 +523,9 @@ class ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit1ff0e01b63503f34a0552c7333922ab3::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitf12793b50164579dfa9e0134e9b5865d::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitf12793b50164579dfa9e0134e9b5865d::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitf12793b50164579dfa9e0134e9b5865d::$classMap;
 
         }, null, ClassLoader::class);
     }

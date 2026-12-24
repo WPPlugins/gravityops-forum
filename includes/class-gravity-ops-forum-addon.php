@@ -1309,7 +1309,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
      *
      * @return string
      */
-    private function get_plan_name() : string {
+    public function get_plan_name() : string {
         $plan = gofrm_fs()->get_plan();
         return ( is_object( $plan ) ? $plan->name : (( gofrm_fs()->is_free_plan() ? 'free' : 'unknown' )) );
     }
@@ -1571,6 +1571,10 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         if ( $forum_id <= 0 ) {
             wp_send_json_error( 'Invalid forum context' );
         }
+        // Ensure the target is actually a reply. Deleting a topic here would leave its replies behind.
+        if ( 1 !== (int) gform_get_meta( $reply_id, self::PREFIX . 'is_post' ) ) {
+            wp_send_json_error( 'Invalid target' );
+        }
         $is_moderator = gravityops_forum_can( 'moderate', $forum_id );
         $reply = $this->repository->get_post( $reply_id );
         $is_author = $reply && get_current_user_id() === (int) $reply['created_by'];
@@ -1581,7 +1585,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         }
         switch ( $action ) {
             case 'delete':
-                $this->repository->soft_delete_entity( $reply_id, 'reply' );
+                $this->repository->soft_delete_entity( $reply_id, 'post' );
                 wp_send_json_success( [
                     'message' => 'Reply deleted',
                 ] );
@@ -2669,8 +2673,9 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         while ( true ) {
             $query = $wpdb->prepare( "SELECT id FROM {$table} WHERE slug = %s", $slug );
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
             $existing_id = (int) $wpdb->get_var( $query );
-            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+            // phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
             if ( !$existing_id || $existing_id === $id ) {
                 break;
             }
@@ -2804,7 +2809,8 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             foreach ( $fields_to_populate as $meta_key => $value ) {
                 if ( isset( $meta[$meta_key] ) && (string) $field->id === (string) $meta[$meta_key] ) {
                     // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-                    $field->defaultValue = $value;
+                    $field->defaultValue = GFCommon::encode_merge_tag( $value );
+                    // Gravity Forms replaces merge tags in default values.
                     if ( 'reg_username_field' === $meta_key ) {
                         // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
                         $field->cssClass .= ' gofrm-readonly';
@@ -4491,6 +4497,20 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
         delete_option( "{$this->prefix}feed_sync_lock" );
         delete_option( "{$this->prefix}feed_missing" );
         delete_option( "{$this->prefix}lifecycle_lock" );
+        delete_option( "{$this->prefix}shortcode_map" );
+        // Dismissed notices are one transient per user.
+        $notice = $wpdb->esc_like( "{$this->prefix}dismissed_global_notice_" ) . '%';
+        $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_' ) . $notice, $wpdb->esc_like( '_transient_timeout_' ) . $notice ) );
+        // User meta is shared by every site of a network, and another site may still use the Forum.
+        if ( !is_multisite() ) {
+            delete_metadata(
+                'user',
+                0,
+                '_gofrm_show_avatar',
+                '',
+                true
+            );
+        }
         wp_clear_scheduled_hook( self::LIFECYCLE_CRON_HOOK );
         wp_clear_scheduled_hook( self::LIFECYCLE_CRON_HOOK, ['continue'] );
         delete_option( Gravity_Ops_Forum_Importer::JOB_OPTION );
@@ -4512,6 +4532,7 @@ class Gravity_Ops_Forum_Addon extends GFFeedAddOn {
             "{$this->prefix}is_post",
             "{$this->prefix}is_reply",
             "{$this->prefix}tag",
+            "{$this->prefix}view_count",
             Gravity_Ops_Forum_Importer::SOURCE_META
         ];
         $placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );

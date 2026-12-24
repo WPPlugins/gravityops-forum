@@ -57,3 +57,6 @@ This avoids exposing subscriber addresses to each recipient.
 
 - Merge-tag replacement runs only when one or more supported tags are found.
 - Topic URL resolution uses the forum slug + topic ID route.
+- Shortcodes you write in a notification run. Shortcodes and merge tags that a member types in a title, a post, or a display name are shown as text.
+- To pass a member's text to a shortcode, put the merge tag inside quotes, for example `[my_shortcode title="{topic_title}"]`. Brackets, quotes, and backslashes in the text reach the shortcode as HTML entities. A merge tag cannot supply the shortcode's name.
+- In a URL, such as a confirmation redirect, these values are URL-encoded.

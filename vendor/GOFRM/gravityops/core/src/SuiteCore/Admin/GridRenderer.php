@@ -176,6 +176,27 @@ class GridRenderer {
 	}
 
 	/**
+	 * Attributes that open a link in a new tab, unless it stays within this site's admin.
+	 *
+	 * For links between a plugin's own screens and from the dashboard into a plugin, whose
+	 * destination can also be an external page. Links that deliberately leave the plugin for
+	 * another admin screen (a form, an entry) set their own target instead.
+	 *
+	 * @param string $url Link destination.
+	 * @return string Leading-space attribute markup, or an empty string to stay in the same tab.
+	 */
+	public static function link_target( $url ): string {
+		$url = (string) $url;
+		foreach ( [ admin_url(), network_admin_url() ] as $admin ) {
+			if ( 0 === strpos( $url, $admin ) ) {
+				return '';
+			}
+		}
+
+		return ' target="_blank" rel="noopener noreferrer"';
+	}
+
+	/**
 	 * Render an empty-state message, optionally with a docs link/button.
 	 *
 	 * @param array<string,mixed> $args `title`, `message`, `docs_url`, `button_label`.
@@ -193,7 +214,7 @@ class GridRenderer {
 		}
 		echo '<p class="gops-empty__msg">' . esc_html( $message ) . '</p>';
 		if ( '' !== $url ) {
-			echo '<a class="button button-primary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $url ) . '">' . esc_html( $button ) . '</a>';
+			echo '<a class="button button-primary"' . self::link_target( $url ) . ' href="' . esc_url( $url ) . '">' . esc_html( $button ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- link_target() returns fixed attribute markup.
 		}
 		echo '</div>';
 	}

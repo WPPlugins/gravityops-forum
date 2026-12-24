@@ -182,7 +182,7 @@ if ( isset( $success_messages[$message] ) ) {
             ?>
 					<li><a href="<?php 
             echo esc_url( add_query_arg( 'board_id', (int) $forum['board_id'], $forums_tab_url ) );
-            ?>" target="_blank" rel="noopener noreferrer"><?php 
+            ?>"><?php 
             echo esc_html( $forum['name'] );
             ?></a></li>
 				<?php 
@@ -313,7 +313,7 @@ if ( empty( $access_sets ) ) {
 									<li>
 										<a href="<?php 
                 echo esc_url( add_query_arg( 'board_id', (int) $forum['board_id'], $forums_tab_url ) );
-                ?>" target="_blank" rel="noopener noreferrer"><?php 
+                ?>"><?php 
                 echo esc_html( $forum['name'] );
                 ?></a>
 										<?php 
